@@ -1,0 +1,217 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
+  "name": "ink-mcp",
+  "display_name": "Ink Cards",
+  "version": "0.4.0",
+  "description": "Browse and personalize Ink Cards on your own account — read/prepare only, never checkout",
+  "author": {
+    "name": "Chris Hall",
+    "email": "chris.c.hall@gmail.com",
+    "url": "https://github.com/chrischall"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chrischall/ink-mcp"
+  },
+  "homepage": "https://github.com/chrischall/ink-mcp",
+  "support": "https://github.com/chrischall/ink-mcp/issues",
+  "license": "MIT",
+  "keywords": [
+    "ink",
+    "ink cards",
+    "sincerely",
+    "greeting cards",
+    "cards"
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=22.5.0"
+    }
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/bundle.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/bundle.js"
+      ],
+      "env": {
+        "INK_EMAIL": "${user_config.ink_email}",
+        "INK_PASSWORD": "${user_config.ink_password}",
+        "INK_UID": "${user_config.ink_uid}",
+        "INK_SESSION_KEY": "${user_config.ink_session_key}",
+        "INK_DEVICE_ID": "${user_config.ink_device_id}",
+        "INK_PRINCIPAL": "${user_config.ink_principal}",
+        "INK_SIGN_KEY": "${user_config.ink_sign_key}",
+        "INK_SIGNV2_KEY": "${user_config.ink_signv2_key}",
+        "INK_UX_KEY": "${user_config.ink_ux_key}",
+        "INK_AMP_DEVICE_ID": "${user_config.ink_amp_device_id}",
+        "INK_OSVERSION": "${user_config.ink_osversion}",
+        "INK_DEVICE_TYPE": "${user_config.ink_device_type}",
+        "INK_SPECIAL_CODES": "${user_config.ink_special_codes}",
+        "INK_SESSION_CACHE": "${user_config.ink_session_cache}",
+        "INK_SESSION_FILE": "${user_config.ink_session_file}",
+        "INK_REQUEST_TIMEOUT_MS": "${user_config.ink_request_timeout_ms}",
+        "INK_DEBUG_LOG": "${user_config.ink_debug_log}"
+      }
+    }
+  },
+  "user_config": {
+    "ink_email": {
+      "type": "string",
+      "title": "Ink Cards email",
+      "description": "Email to onboard with. Used with the password to mint a uid + device_id, which is kept for later runs. Set both, or instead set a minted uid + device_id directly.",
+      "required": false
+    },
+    "ink_password": {
+      "type": "string",
+      "title": "Ink Cards password",
+      "description": "Password to onboard with. Used only to mint a device session; this server never writes it to disk. Set together with the email.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_uid": {
+      "type": "string",
+      "title": "Ink Cards uid (minted)",
+      "description": "A previously-minted account/device uid. Set together with device_id to skip the email/password mint. A live credential.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_session_key": {
+      "type": "string",
+      "title": "Ink Cards session_key (optional)",
+      "description": "Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only when set.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_device_id": {
+      "type": "string",
+      "title": "Ink Cards device_id (minted)",
+      "description": "A previously-minted device_id (a UUID), paired with the uid. Set together with uid to skip the email/password mint.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_principal": {
+      "type": "string",
+      "title": "Ink Cards principal (hosted)",
+      "description": "Hosted capture: the minted {uid, device_id} principal JSON (set by the host after onboarding; local installs use ink_uid + ink_device_id instead).",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_sign_key": {
+      "type": "string",
+      "title": "sign key",
+      "description": "The `sign` request-signing key for Ink Cards build 8214. Required; not included with this server.",
+      "required": true,
+      "sensitive": true
+    },
+    "ink_signv2_key": {
+      "type": "string",
+      "title": "signv2 key",
+      "description": "The `signv2` request-signing key for Ink Cards build 8214. Required; not included with this server.",
+      "required": true,
+      "sensitive": true
+    },
+    "ink_ux_key": {
+      "type": "string",
+      "title": "ux_key (optional)",
+      "description": "Optional ux_key UUID from the app, included in request params when set.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_amp_device_id": {
+      "type": "string",
+      "title": "amp_device_id (optional)",
+      "description": "Optional Amplitude device id from the app, included when set.",
+      "required": false,
+      "sensitive": true
+    },
+    "ink_osversion": {
+      "type": "string",
+      "title": "osversion (optional)",
+      "description": "Override the reported device osversion string (default: the captured iPad profile).",
+      "required": false
+    },
+    "ink_device_type": {
+      "type": "string",
+      "title": "device type (optional)",
+      "description": "Override the reported device model string (default: the captured iPad profile).",
+      "required": false
+    },
+    "ink_special_codes": {
+      "type": "string",
+      "title": "special_codes (optional)",
+      "description": "Optional promo/special_codes value, included in request params when set.",
+      "required": false
+    },
+    "ink_session_cache": {
+      "type": "boolean",
+      "title": "Keep the session between runs",
+      "description": "Set to false to stop keeping the minted uid + device_id on disk between runs (default true). Off, every restart registers another device.",
+      "required": false,
+      "default": true
+    },
+    "ink_session_file": {
+      "type": "string",
+      "title": "Session file (optional)",
+      "description": "Where the minted uid + device_id is kept (default ~/.ink-mcp/session.json, or $MCP_DATA_DIR/.ink-mcp/session.json when the host sets MCP_DATA_DIR).",
+      "required": false
+    },
+    "ink_request_timeout_ms": {
+      "type": "string",
+      "title": "Request timeout (ms)",
+      "description": "Per-request timeout in milliseconds (default 30000). Junk values fall back to the default.",
+      "required": false
+    },
+    "ink_debug_log": {
+      "type": "boolean",
+      "title": "Debug logging",
+      "description": "Log every request/response to stderr (credentials redacted). Diagnostic only.",
+      "required": false,
+      "default": false
+    }
+  },
+  "tools": [
+    {
+      "name": "ink_healthcheck",
+      "description": "Check the connector works: resolves the credential and asks Ink whether that session is signed in"
+    },
+    {
+      "name": "ink_begin",
+      "description": "Collect email + password for onboarding (no network call); the sign-in happens next in ink_login"
+    },
+    {
+      "name": "ink_login",
+      "description": "Onboard with email + password: mint a uid + device_id (the password is used once and never stored)"
+    },
+    {
+      "name": "ink_list_categories",
+      "description": "List card categories with their filters and product counts, plus gift categories"
+    },
+    {
+      "name": "ink_list_apps",
+      "description": "List Ink Cards app metadata / module list"
+    },
+    {
+      "name": "ink_get_app_settings",
+      "description": "Get Ink Cards app configuration and feature toggles"
+    },
+    {
+      "name": "ink_list_countries",
+      "description": "List supported countries for shipping/addressing"
+    },
+    {
+      "name": "ink_list_event_types",
+      "description": "List event types (birthday, holiday, …) used to tag cards"
+    },
+    {
+      "name": "ink_list_group_types",
+      "description": "List group types used to organize card products"
+    }
+  ]
+}

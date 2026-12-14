@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "ink": {
+      "command": "npx",
+      "args": ["-y", "ink-mcp"],
+      "env": {
+        "INK_EMAIL": "${INK_EMAIL}",
+        "INK_PASSWORD": "${INK_PASSWORD}",
+        "INK_UID": "${INK_UID}",
+        "INK_DEVICE_ID": "${INK_DEVICE_ID}",
+        "INK_SESSION_KEY": "${INK_SESSION_KEY}",
+        "INK_PRINCIPAL": "${INK_PRINCIPAL}",
+        "INK_SIGN_KEY": "${INK_SIGN_KEY}",
+        "INK_SIGNV2_KEY": "${INK_SIGNV2_KEY}",
+        "INK_UX_KEY": "${INK_UX_KEY}",
+        "INK_AMP_DEVICE_ID": "${INK_AMP_DEVICE_ID}",
+        "INK_OSVERSION": "${INK_OSVERSION}",
+        "INK_DEVICE_TYPE": "${INK_DEVICE_TYPE}",
+        "INK_SPECIAL_CODES": "${INK_SPECIAL_CODES}",
+        "INK_SESSION_CACHE": "${INK_SESSION_CACHE}",
+        "INK_SESSION_FILE": "${INK_SESSION_FILE}",
+        "INK_REQUEST_TIMEOUT_MS": "${INK_REQUEST_TIMEOUT_MS}",
+        "INK_DEBUG_LOG": "${INK_DEBUG_LOG}"
+      }
+    }
+  }
+}

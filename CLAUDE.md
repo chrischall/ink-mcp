@@ -1,0 +1,54 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+
+An MCP server for Ink Cards (Sincerely / PlanetArt), talking to the mobile app's API at `api-us.freeprintscards.com`. Read and prepare only: checkout, payment and fraud endpoints are never registered, so nothing can reach them. Keep it that way.
+
+## Commands
+
+- `npm run build`: `tsc`, then the bundle.
+- `npm run test:coverage`: typecheck (source and tests) plus vitest at a 100% coverage threshold. CI runs this one.
+- `npx mcp-utils-skill-sections --write`: regenerate the `<!-- fleet:… -->` sections of `skills/ink/SKILL.md`. Build first.
+
+## Request signing (`src/signer.ts`)
+
+Every request carries HMAC `sign` and `signv2` headers. The two keys are the same for every user and come only from `INK_SIGN_KEY` + `INK_SIGNV2_KEY`.
+
+**This repo is public: never add the keys, code that obtains them, or notes on how.** That work is in the private `ink-cards-signer-re` repo.
+
+The scheme is pinned to **app build 8214**. The expected key lengths (20 and 40) are a tripwire: if either is wrong, the app has probably changed its keys. Do not loosen the check. Re-verify against the new build, then update the build number everywhere it appears (`git grep 8214`).
+
+`signv2` covers the decoded query string. A POST signs an empty query, so nothing signs its body.
+
+## Credentials (`src/config.ts`, `src/client.ts`)
+
+The principal is a `uid` + `device_id`, resolved in this order:
+
+1. `INK_PRINCIPAL` (JSON, what mcp-host captures), then `INK_UID` + `INK_DEVICE_ID`.
+2. `INK_EMAIL` + `INK_PASSWORD`: the session in `~/.ink-mcp/session.json`, or a new one minted through `/hello` and `/user/login`.
+
+Rules that are easy to break:
+
+- **The password is never written, in any form.** The session file is bound to a digest of the email alone, because a digest of the password would also be a trace of it.
+- **A refused email + password is never sent twice in one process.** The check lives in `InkClient.login`, so the `ink_login` tool is covered too. Only an explicit refusal counts: an envelope refusal, or a 401/403 that is not an edge block. Everything else stays retryable.
+- **Only a session restored from disk is replaced automatically, and only once.** An envelope refusal on an ordinary call may not be about the session, so `/hello` has to say the session is not signed in as well. A freshly minted or operator-supplied one that is rejected is reported.
+- `ink_login` returns only `{uid, device_id}`, because mcp-host stores that output verbatim as `INK_PRINCIPAL`.
+
+A 200 is not success: Ink reports failures as `success: false`, or as a `result` other than `"ok"`.
+
+## What the live API does (captured 2026-12-14)
+
+- **`/hello` answers `success: true` to any uid, even an invented one.** Only `is_authenticated` says whether it is signed in. Use `checkSession`, never a bare `/hello`.
+- **The uid alone is the credential.** A signed-in uid sent with another device id is still `is_authenticated: true`. Treat it like a password.
+- **The catalog reads need no sign-in.** `/countries` answers an invented uid, so a working read proves nothing about the session.
+- **A refused sign-in** is a 200 with `result: "error"`, `success: false` and "You entered an incorrect password. Please try again.", also for an email with no account.
+- **`/category/list` is about 750,000 characters**, hence `summarizeCategories`. The other reads are 1,000 to 27,000.
+- **`/appsettings` includes a debug secret, SDK keys and a list of staff user IDs.** `withoutSensitiveSettings` drops them by name in both views. Never pass that payload through raw, and never print or commit the values.
+
+Still assumptions: what Ink answers for a locked account, and whether an expired session looks like one that never signed in (`is_authenticated: false`).
+
+## Releases
+
+npm 0.3.0 and 0.3.1 belonged to an unrelated package that had the name `ink-mcp` before this one. npm never accepts a used version number again, so the releases go from 0.1.0 to 0.4.0.

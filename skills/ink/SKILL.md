@@ -1,0 +1,95 @@
+---
+name: ink
+description: This skill should be used when the user asks about Ink Cards (Sincerely / PlanetArt greeting-card app) on their own account. Triggers on phrases like "Ink Cards", "my Ink categories", "what cards can I send", "browse Ink Cards", "Ink card catalog", "Ink event types". Read/prepare only — this connector never checks out, pays, or ships.
+---
+
+# ink-mcp
+
+Unofficial MCP server for Ink Cards (Sincerely / PlanetArt). Browses and prepares cards on the user's **own** account against `api-us.freeprintscards.com`, reproducing the app's request-signing scheme.
+
+- **npm:** [npmjs.com/package/ink-mcp](https://www.npmjs.com/package/ink-mcp)
+- **Source:** [github.com/chrischall/ink-mcp](https://github.com/chrischall/ink-mcp)
+
+## Scope & safety (read first)
+
+- **Own account and device only.**
+- **Read / prepare only. Never checkout.** No payment, shipping, or fraud endpoints exist in this server — do not attempt to drive a purchase through it.
+- **Never ask for the password in chat.** It belongs in `INK_PASSWORD`, or in the hosted connector's sign-in form. `ink_begin` and `ink_login` exist for that form; do not call them with a password someone typed into the conversation.
+- **Never repeat a refused sign-in.** Repeated attempts risk locking the account.
+- Pinned to Ink Cards **build 8214**. An app update may change the signing keys; requests then fail until both are replaced.
+
+<!-- fleet:setup -->
+## Setup
+
+### Hosted (claude.ai connector)
+
+Add `https://mcp.nullnet.app/c/<account>/ink/mcp` as a custom connector in claude.ai (Settings → Connectors), with your mcp-host account name for `<account>`. Nothing runs on your machine.
+
+### Local (Claude Code, Claude Desktop, any MCP client)
+
+Claude Desktop: install the `.mcpb` from the [releases](https://github.com/chrischall/ink-mcp/releases).
+
+Anywhere else, add it to `.mcp.json` in your project (or `~/.claude.json`):
+
+```json
+{
+  "mcpServers": {
+    "ink": {
+      "command": "npx",
+      "args": ["-y", "ink-mcp"],
+      "env": {
+        "INK_SIGN_KEY": "…",
+        "INK_SIGNV2_KEY": "…"
+      }
+    }
+  }
+}
+```
+
+| Variable | Required | What |
+| --- | --- | --- |
+| `INK_EMAIL` | no | Email to onboard with. Used with the password to mint a uid + device_id, which is kept for later runs. Set both, or instead set a minted uid + device_id directly. |
+| `INK_PASSWORD` | no | Password to onboard with. Used only to mint a device session; this server never writes it to disk. Set together with the email. |
+| `INK_UID` | no | A previously-minted account/device uid. Set together with device_id to skip the email/password mint. A live credential. |
+| `INK_SESSION_KEY` | no | Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only when set. |
+| `INK_DEVICE_ID` | no | A previously-minted device_id (a UUID), paired with the uid. Set together with uid to skip the email/password mint. |
+| `INK_PRINCIPAL` | no | Hosted capture: the minted {uid, device_id} principal JSON (set by the host after onboarding; local installs use ink_uid + ink_device_id instead). |
+| `INK_SIGN_KEY` | yes | The `sign` request-signing key for Ink Cards build 8214. Required; not included with this server. |
+| `INK_SIGNV2_KEY` | yes | The `signv2` request-signing key for Ink Cards build 8214. Required; not included with this server. |
+| `INK_UX_KEY` | no | Optional ux_key UUID from the app, included in request params when set. |
+| `INK_AMP_DEVICE_ID` | no | Optional Amplitude device id from the app, included when set. |
+| `INK_OSVERSION` | no | Override the reported device osversion string (default: the captured iPad profile). |
+| `INK_DEVICE_TYPE` | no | Override the reported device model string (default: the captured iPad profile). |
+| `INK_SPECIAL_CODES` | no | Optional promo/special_codes value, included in request params when set. |
+| `INK_SESSION_CACHE` | no | Set to false to stop keeping the minted uid + device_id on disk between runs (default true). Off, every restart registers another device. |
+| `INK_SESSION_FILE` | no | Where the minted uid + device_id is kept (default ~/.ink-mcp/session.json, or $MCP_DATA_DIR/.ink-mcp/session.json when the host sets MCP_DATA_DIR). |
+| `INK_REQUEST_TIMEOUT_MS` | no | Per-request timeout in milliseconds (default 30000). Junk values fall back to the default. |
+| `INK_DEBUG_LOG` | no | Log every request/response to stderr (credentials redacted). Diagnostic only. |
+<!-- /fleet:setup -->
+
+Sign in one of two ways: `INK_EMAIL` + `INK_PASSWORD`, or an already-minted `INK_UID` + `INK_DEVICE_ID`. With the first, the server mints a `uid` + `device_id` on first use and keeps those for later runs; it never writes the password to disk.
+
+Every request is signed with two keys, `INK_SIGN_KEY` and `INK_SIGNV2_KEY`. Both are required, and the server does not include them.
+
+## Tools
+
+Start with `ink_healthcheck` to confirm the credential and signer are working; when it fails, follow its `hint`. Then:
+
+- `ink_list_categories` — the top-level catalog browse: each category with its filters and product count, plus the gift categories.
+- `ink_list_event_types` / `ink_list_group_types` — how cards are tagged and grouped.
+- `ink_get_app_settings`, `ink_list_apps`, `ink_list_countries` — app config and reference data.
+
+These are all read-only. More read/prepare tools (products, templates, personalization) arrive once their parameters are captured.
+
+Each catalog read takes `view`: the default `compact` drops image and media URLs, and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` leaves out keys, secrets, tokens and user IDs in both views.
+
+<!-- fleet:context-groups -->
+## In context groups
+
+Ink Cards is a member of the **family** group (mcp-host context groups): 8 of 9 tools carry `_meta.mint`; `ink_healthcheck` carries none.
+
+- Nothing here answers **what's new** or **what's due** or **what's on**.
+- Every other hinted tool, by intent:
+  - **other:** `ink_begin`, `ink_login`
+  - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`
+<!-- /fleet:context-groups -->

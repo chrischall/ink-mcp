@@ -1,0 +1,125 @@
+version: 1
+name: Ink Cards
+slug: ink
+summary: >-
+  Browse and personalize Ink Cards (Sincerely / PlanetArt) on your own account.
+  Read and prepare only — it stops before checkout, payment or any order write.
+  You onboard with your email + password; the server mints a device session
+  (uid + device_id) once and the password is never stored.
+
+identity:
+  # One child per caller: each person's minted session (uid + device_id) is their
+  # own, so two callers must not share a child. Required for an auth flow, and
+  # right on its own merits.
+  perUserChild: true
+
+auth:
+  # The caller types their email up front; the password is asked inside the flow
+  # (a step prompt, below) so it lives only for the login and is NEVER persisted.
+  # An auth.field IS written as a per-user secret and injected on every spawn,
+  # which is exactly what we must NOT do with the password — hence the split.
+  fields:
+    - name: INK_EMAIL
+      label: Ink Cards email
+      type: text
+      required: true
+      help: The email address you sign in to Ink Cards with.
+
+  # The onboarding handshake. The real /hello + /user/login happens EXACTLY ONCE
+  # — in the capture — so no orphaned device session is ever minted (a mint
+  # schema needs a step tool AND a capture tool, so two calls are unavoidable;
+  # only one of them signs in):
+  #   step    — ink_begin, which makes NO network call. It exists only to host
+  #             the password prompt and collect the email + password (a step
+  #             must name a tool). An empty field is rejected here by ink_begin's
+  #             schema, before any sign-in.
+  #   capture — ink_login, the single real sign-in. It returns ONLY
+  #             { uid, device_id } as its text, and `capture` has no `path`, so
+  #             that JSON blob is persisted verbatim as the ONE principal secret
+  #             mcp-host allows (capture writes exactly one variable) and injected
+  #             as INK_PRINCIPAL on every later spawn. The password is used only
+  #             to mint and is discarded; a rejected session is fixed by
+  #             re-onboarding, never an auto-refresh (the password is gone).
+  flow:
+    steps:
+      - tool: ink_begin
+        args:
+          email: { from: INK_EMAIL }
+          password: { from: INK_PASSWORD }
+        prompt:
+          - name: INK_PASSWORD
+            label: Ink Cards password
+            type: password
+            autofill: current-password
+            help: >-
+              Your Ink Cards password. Used once to mint your device session and
+              then discarded — it is never stored.
+        title: Enter your Ink Cards password
+        description: >-
+          Collects your password so the next step can sign you in. This step
+          itself signs nothing in and stores nothing; your password is used once
+          to mint a device session and is never persisted.
+    capture:
+      tool: ink_login
+      args:
+        email: { from: INK_EMAIL }
+        password: { from: INK_PASSWORD }
+      # No `path`: ink_login returns only { uid, device_id }, so the whole JSON
+      # is kept. config.ts reads INK_PRINCIPAL back into uid + device_id. This is
+      # the ONLY real sign-in in the whole flow.
+      into: INK_PRINCIPAL
+
+env:
+  # INK_EMAIL is an auth.field and INK_PASSWORD a flow prompt; INK_PRINCIPAL is
+  # the capture target — none may also be a host-set env var, so none is here. A
+  # local install sets INK_EMAIL + INK_PASSWORD (or a minted INK_UID +
+  # INK_DEVICE_ID) in .env instead.
+  #
+  # INK_SESSION_CACHE / INK_SESSION_FILE are local-only too, and no `state` is
+  # declared: a hosted child runs from INK_PRINCIPAL and writes nothing to disk.
+  #
+  # INK_SIGN_KEY / INK_SIGNV2_KEY are the app-global HMAC signing keys for build
+  # 8214 (identical for every caller), so they are an OPERATOR secret set once,
+  # not a per-user field. Set them as host secrets:
+  #   mcp-host secret set INK_SIGN_KEY --value '<...>'
+  #   mcp-host secret set INK_SIGNV2_KEY --value '<...>'
+  # Locally they go in .env instead. NEVER put a key value or default in this file.
+  - name: INK_SIGN_KEY
+    secret: true
+    required: true
+    help: >-
+      App-global `sign` HMAC key for Ink Cards build 8214. Set it as a host
+      secret (mcp-host secret set INK_SIGN_KEY). Never commit it.
+  - name: INK_SIGNV2_KEY
+    secret: true
+    required: true
+    help: >-
+      App-global `signv2` HMAC key for Ink Cards build 8214. Set it as a host
+      secret (mcp-host secret set INK_SIGNV2_KEY). Never commit it.
+  - name: INK_UX_KEY
+    required: false
+    help: Optional request param, sent only when set (match your app's value).
+  - name: INK_AMP_DEVICE_ID
+    required: false
+    help: Optional request param, sent only when set (match your app's value).
+  - name: INK_OSVERSION
+    required: false
+    help: Optional request param, sent only when set (e.g. "iPadOS 27.3,iPad8,6").
+  - name: INK_DEVICE_TYPE
+    required: false
+    help: Optional request param, sent only when set (e.g. "iPad PRO 12.9 (3th generation)").
+  - name: INK_SPECIAL_CODES
+    required: false
+    help: Optional request param, sent only when set (match your app's value).
+  - name: INK_REQUEST_TIMEOUT_MS
+    required: false
+    help: Per-request timeout in milliseconds (default 30000).
+  - name: INK_DEBUG_LOG
+    required: false
+    help: Log every request/response to stderr (credentials redacted). Diagnostic only.
+
+egress:
+  allow:
+    # The only host the server process fetches: the Ink Cards / freeprintscards
+    # REST API. Every tool talks to this one host.
+    - api-us.freeprintscards.com

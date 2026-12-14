@@ -1,0 +1,55 @@
+{
+  "name": "ink-mcp",
+  "version": "0.4.0",
+  "license": "MIT",
+  "mcpName": "io.github.chrischall/ink-mcp",
+  "description": "Ink Cards MCP server for Claude — browse and personalize cards on your own account (read/prepare only, never checkout). Developed and maintained by AI (Claude Code).",
+  "author": "Claude Code (AI) <https://www.anthropic.com/claude>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chrischall/ink-mcp.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "ink-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    ".claude-plugin",
+    "skills",
+    ".mcp.json",
+    "server.json",
+    "mint.yaml"
+  ],
+  "scripts": {
+    "build": "tsc && npm run bundle",
+    "bundle": "mcp-utils-bundle --ws-no-native --no-zod-alias",
+    "dev": "node --env-file=.env dist/index.js",
+    "test": "npm run typecheck && vitest run",
+    "test:coverage": "npm run typecheck && vitest run --coverage",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@chrischall/mcp-utils": "^3.13.1",
+    "@modelcontextprotocol/server": "^2.3.0",
+    "dotenv": "^18.0.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.3.0",
+    "@types/node": "^26.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0",
+    "yaml": "^2.9.1"
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
+  }
+}
