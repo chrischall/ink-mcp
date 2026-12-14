@@ -26,7 +26,7 @@ const served = () =>
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(17);
+    expect(tools).toHaveLength(18);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -49,6 +49,7 @@ describe('_meta.mint context-group hints', () => {
         'ink_list_orders',
         'ink_search_cards',
       ],
+      change: ['ink_upsert_contact'],
       other: ['ink_begin', 'ink_login'],
     });
     // A card catalog answers no what's-new / what's-due / what's-on question.

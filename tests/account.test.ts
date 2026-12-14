@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
+import { callConfirmed, confirmPreview, createTestHarness, ELICIT_DECLINE, parseToolResult, textOf } from '@chrischall/mcp-utils/test';
 import type { InkClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
 
@@ -326,5 +326,49 @@ describe('defensive and fallback branches', () => {
     // a null-named product survives String(name ?? '') and is excluded by a text query
     const filtered = (await callWith(routes, 'ink_search_cards', { category_id: 1, query: 'bright' })) as Record<string, any>;
     expect(filtered.cards.map((c: any) => c.id)).toEqual(['b']);
+  });
+});
+
+describe('ink_upsert_contact (confirm-gated write)', () => {
+  function writeClient() {
+    const post = vi.fn(async (_path: string, body: Record<string, unknown>) => ({ success: true, id: '555', ...body }));
+    return { client: { get: vi.fn(), post } as unknown as InkClient, post };
+  }
+
+  it('previews without writing, then creates via recipient/create on confirm', async () => {
+    const { client, post } = writeClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client));
+    const preview = await confirmPreview(h, 'ink_upsert_contact', { firstname: 'Ada', city: 'Springfield' });
+    expect(preview.confirmToken).toBeTruthy();
+    expect(post).not.toHaveBeenCalled(); // phase 1 sends nothing
+    const done = await callConfirmed(h, 'ink_upsert_contact', { firstname: 'Ada', city: 'Springfield' });
+    expect(post).toHaveBeenCalledWith('/recipient/create', expect.objectContaining({ firstname: 'Ada', city: 'Springfield' }));
+    expect(textOf(done)).toMatch(/Ada|555/);
+    await h.close();
+  });
+
+  it('updates by contact_id via recipient/update (name-less label falls back)', async () => {
+    const { client, post } = writeClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client));
+    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
+    expect(post).toHaveBeenCalledWith('/recipient/update', expect.objectContaining({ id: '42', city: 'Durham' }));
+    await h.close();
+  });
+
+  it('refuses a create with no name, before any confirmation', async () => {
+    const { client, post } = writeClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client));
+    const res = await h.callTool('ink_upsert_contact', { city: 'Nowhere' });
+    expect((res as { isError?: boolean }).isError).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+    await h.close();
+  });
+
+  it('writes nothing when the confirmation is declined', async () => {
+    const { client, post } = writeClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client), ELICIT_DECLINE);
+    await h.callTool('ink_upsert_contact', { firstname: 'Ada' });
+    expect(post).not.toHaveBeenCalled();
+    await h.close();
   });
 });
