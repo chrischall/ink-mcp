@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -73,6 +73,13 @@ describe('the catalog view', () => {
 // Shape captured live 2026-12-14, where the payload is ~740,000 characters:
 // every filter repeats its whole product list.
 describe('ink_list_categories in compact view', () => {
+  // Freeze "today" so the subtitle past/ends computation is deterministic.
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T12:00:00Z'));
+  });
+  afterAll(() => vi.useRealTimers());
+
   const category = (over: object) => ({
     id: '3', title: 'Birthday', subtitle: '', thumb_url: 'https://cdn.example.com/t.png', hidden: 0,
     products: ['11', '12'], product_details: [{ id: 11 }],
@@ -96,11 +103,32 @@ describe('ink_list_categories in compact view', () => {
     expect(await list(payload)).toEqual({
       categories: [
         { id: '3', title: 'Birthday', product_count: 2, filters: ['Humor'] },
-        { id: '9', title: 'Holiday', subtitle: 'December 4-12', hidden: true, product_count: 2, filters: ['Humor'] },
+        {
+          id: '9',
+          title: 'Holiday',
+          subtitle: 'December 4-12',
+          ends: '2026-12-12',
+          past: true,
+          hidden: true,
+          product_count: 2,
+          filters: ['Humor'],
+        },
       ],
       gift_categories: [{ id: 3, title: 'Candy' }],
     });
     expect(await list(payload, { view: 'full' })).toEqual(payload);
+  });
+
+  it('include_past:false drops a category whose window has closed', async () => {
+    const payload = {
+      success: true,
+      categories: [
+        category({ id: '9', title: 'Holiday', subtitle: 'December 4-12' }),
+        category({ id: '3', title: 'Birthday', subtitle: '' }),
+      ],
+    };
+    const out = (await list(payload, { include_past: false })) as { categories: Array<{ id: string }> };
+    expect(out.categories.map((c) => c.id)).toEqual(['3']);
   });
 
   it('copes with a category or a payload that lacks the optional lists', async () => {

@@ -1,5 +1,12 @@
-import { createViewKit, minifiedResult, mintMeta, type textResult } from '@chrischall/mcp-utils';
+import { createViewKit, minifiedResult, mintMeta, todayIso, type textResult } from '@chrischall/mcp-utils';
 import { redactSensitiveDeep, sanitizeDeep, stripEnvelope } from '../sanitize.js';
+import { annotateEventDate } from '../holidays.js';
+import { parseSubtitleDate } from '../subtitle-dates.js';
+
+/** Today as yyyy-mm-dd, honouring MCP_USER_TZ (hosted servers run in UTC). */
+export function today(): string {
+  return todayIso();
+}
 
 // JSON tool result with no formatting whitespace — thin wrapper over
 // @chrischall/mcp-utils' `minifiedResult`. Ink Cards responses are large
@@ -77,24 +84,107 @@ interface CategoryList {
 
 /**
  * The compact category list. Live, the payload is ~740,000 characters, because
- * every filter ("pill") repeats its whole product list; this is ~1% of that. A
- * payload without a category list is passed on for the generic sanitizer to
- * handle.
+ * every filter ("pill") repeats its whole product list; this is ~1% of that.
+ *
+ * A category whose subtitle names a date or date range gets `ends` (ISO) and
+ * `past` so a window that has already closed is visible rather than silently
+ * shown as current. `includePast` (default true) keeps past categories; set it
+ * false to drop them. Ink's own `hidden` flag is passed through untouched. A
+ * payload without a category list is handed to the generic sanitizer.
  */
-export function summarizeCategories(data: unknown): unknown {
+export function summarizeCategories(
+  data: unknown,
+  opts: { today?: string; includePast?: boolean } = {},
+): unknown {
   const { categories, inkgifts } = (data ?? {}) as CategoryList;
   if (!Array.isArray(categories)) return data;
+  const todayStr = opts.today ?? today();
+  const includePast = opts.includePast ?? true;
+  const summarized = categories
+    .map((c) => {
+      const window = typeof c.subtitle === 'string' ? parseSubtitleDate(c.subtitle, todayStr) : null;
+      return {
+        id: c.id,
+        title: c.title,
+        ...(c.subtitle ? { subtitle: c.subtitle } : {}),
+        ...(window ? { ends: window.ends, past: window.past } : {}),
+        ...(c.hidden ? { hidden: true } : {}),
+        product_count: c.products?.length ?? 0,
+        filters: (c.pill_option_map ?? []).map((p) => p.title),
+      };
+    })
+    .filter((c) => includePast || c.past !== true);
   return {
-    categories: categories.map((c) => ({
-      id: c.id,
-      title: c.title,
-      ...(c.subtitle ? { subtitle: c.subtitle } : {}),
-      ...(c.hidden ? { hidden: true } : {}),
-      product_count: c.products?.length ?? 0,
-      filters: (c.pill_option_map ?? []).map((p) => p.title),
-    })),
+    categories: summarized,
     gift_categories: (inkgifts?.gifts ?? []).flatMap((g) =>
       (g.categories ?? []).map((c) => ({ id: c.id, title: c.section_title })),
     ),
+  };
+}
+
+interface EventTypeList {
+  event_types?: Array<{ name?: unknown; month?: unknown; day?: unknown } & Record<string, unknown>>;
+}
+
+/**
+ * Augment each event type with a correct `next_date` (holidays computed, or a
+ * fixed month/day taken from Ink), `date_source`, and `ink_date_suspect` when
+ * Ink's own stale month/day disagrees with the computed date. Raw month/day are
+ * kept; the full view is left untouched by the caller.
+ */
+export function annotateEventTypes(data: unknown, todayStr: string = today()): unknown {
+  const { event_types } = (data ?? {}) as EventTypeList;
+  if (!Array.isArray(event_types)) return data;
+  return {
+    ...(data as object),
+    event_types: event_types.map((e) => {
+      const name = typeof e.name === 'string' ? e.name : '';
+      const month = typeof e.month === 'number' ? e.month : 0;
+      const day = typeof e.day === 'number' ? e.day : 0;
+      return { ...e, ...annotateEventDate(name, month, day, todayStr) };
+    }),
+  };
+}
+
+interface CountryList {
+  countries?: Array<{ name?: unknown; code?: unknown; timing?: unknown; states?: unknown[] } & Record<string, unknown>>;
+}
+
+/**
+ * The slimmed country list. Ink's compact payload is ~30 KB because every
+ * country carries its states and their cities. By default return one line per
+ * country (name, code, timing, has_states); with `country` set (a name or ISO
+ * code), return just that country's states instead.
+ */
+export function summarizeCountries(data: unknown, country?: string): unknown {
+  const { countries } = (data ?? {}) as CountryList;
+  if (!Array.isArray(countries)) return data;
+  if (country) {
+    const needle = country.trim().toLowerCase();
+    const match = countries.find(
+      (c) =>
+        String(c.code ?? '').toLowerCase() === needle || String(c.name ?? '').toLowerCase() === needle,
+    );
+    if (!match) return { country: null, states: [] };
+    const states = Array.isArray(match.states) ? match.states : [];
+    return {
+      country: { name: match.name, code: match.code, timing: match.timing },
+      states: states.map((s) => {
+        const st = s as { name?: unknown; shortname?: unknown; cities?: unknown[] };
+        return {
+          name: st.name,
+          shortname: st.shortname,
+          ...(Array.isArray(st.cities) ? { cities: st.cities } : {}),
+        };
+      }),
+    };
+  }
+  return {
+    countries: countries.map((c) => ({
+      name: c.name,
+      code: c.code,
+      timing: c.timing,
+      has_states: Array.isArray(c.states) && c.states.length > 0,
+    })),
   };
 }
