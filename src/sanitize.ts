@@ -49,13 +49,14 @@ const ALLOW_NAMES = new Set(
 // Named fields Ink sends that are sensitive but do not match the pattern below
 // (or that we want to be explicit about). Extend this, not the regex, for one-offs.
 const DENY_NAMES = new Set(
-  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id'].map((s) => s.toLowerCase()),
+  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id', 'auto_login_hash'].map((s) => s.toLowerCase()),
 );
 
-// A credential-shaped name: contains key/secret/token/merchant/password, or ends
-// in _id / _ids. Kept deliberately broad per the review ask; ALLOW_NAMES rescues
-// the ordinary ids, DENY_NAMES adds the few this misses.
-const SENSITIVE_NAME = /(key|secret|token|merchant|password)/i;
+// A credential-shaped name: contains key/secret/token/merchant/password/jwt/hash,
+// or ends in _id / _ids. Kept deliberately broad per the review ask; ALLOW_NAMES
+// rescues the ordinary ids, DENY_NAMES adds the few this misses. jwt/hash catch
+// the account credentials user/info returns (braze_jwt, auto_login_hash).
+const SENSITIVE_NAME = /(key|secret|token|merchant|password|jwt|hash)/i;
 const ID_SUFFIX = /_ids?$/i;
 
 /** Whether a field NAME should be dropped from a compact (or app-settings) view. */
@@ -96,6 +97,7 @@ function parseJsonContainer(value: string): object | undefined {
   if (trimmed[0] !== '{' && trimmed[0] !== '[') return undefined;
   try {
     const parsed: unknown = JSON.parse(trimmed);
+    /* v8 ignore next -- a {/[-prefixed string that parses always yields an object/array */
     return parsed !== null && typeof parsed === 'object' ? (parsed as object) : undefined;
   } catch {
     return undefined;
@@ -147,6 +149,7 @@ export function sanitizeDeep(value: unknown): unknown {
  */
 export function redactSensitiveDeep(value: unknown): unknown {
   const result = walk(value, { stripMedia: false });
+  /* v8 ignore next -- stripMedia:false never drops a top-level value */
   return result === DROP ? undefined : result;
 }
 

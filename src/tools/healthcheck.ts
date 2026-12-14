@@ -17,6 +17,33 @@ import { isNoCredentialError } from '../config.js';
  * that arm and its "set these" advice, while a loaded-but-rejected session
  * keeps its own message rather than being told to set variables already set.
  */
+// The read-only account endpoints the healthcheck probes after the session
+// check passes, so "is it working?" also answers "which account reads respond?".
+// Each is wrapped so one failing endpoint is REPORTED, not thrown — only the
+// /hello session check (checkSession) decides pass/fail.
+const ACCOUNT_PROBES: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ['/user/info', {}],
+  ['/addressbook/read', {}],
+  ['/order/list', {}],
+  ['/product/list', { category_id: 1 }],
+  ['/search/suggest', { keyword: 'birthday' }],
+];
+
+async function probeAccountEndpoints(client: InkClient): Promise<Record<string, string>> {
+  const results: Record<string, string> = {};
+  await Promise.all(
+    ACCOUNT_PROBES.map(async ([path, params]) => {
+      try {
+        await client.post(path, params);
+        results[path] = 'ok';
+      } catch (e) {
+        results[path] = e instanceof Error ? `error: ${e.message}` : 'error';
+      }
+    }),
+  );
+  return results;
+}
+
 export function registerHealthcheckTools(server: McpServer, client: InkClient): void {
   registerCredentialHealthcheckTool({
     server,
@@ -24,12 +51,18 @@ export function registerHealthcheckTools(server: McpServer, client: InkClient): 
     hostLabel: 'api-us.freeprintscards.com',
     probePath: 'hello',
     resolveCredential: async () => {
+      let status;
       try {
-        return client.credentialStatus();
+        status = client.credentialStatus();
       } catch (e) {
         if (isNoCredentialError(e)) return { source: null };
         throw e;
       }
+      // A credential is configured: also report which account reads respond, so
+      // "is it working?" answers per endpoint. This never throws (the session
+      // pass/fail is still decided by the /hello probe below).
+      const account_endpoints = await probeAccountEndpoints(client);
+      return { ...status, detail: { ...status.detail, account_endpoints } };
     },
     probeFn: () => client.checkSession(),
     // Classified by TYPE, never by matching message text. Without this, every

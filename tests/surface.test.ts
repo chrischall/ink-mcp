@@ -12,16 +12,21 @@ import {
 import type { InkClient } from '../src/client.js';
 import { registerAuthTools } from '../src/tools/auth.js';
 import { registerCatalogTools } from '../src/tools/catalog.js';
+import { registerAccountTools } from '../src/tools/account.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
-  listRegisteredTools([registerHealthcheckTools, registerAuthTools, registerCatalogTools].map((r) => (s) => r(s, none)));
+  listRegisteredTools(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools].map(
+      (r) => (s) => r(s, none),
+    ),
+  );
 
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(17);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -29,12 +34,20 @@ describe('_meta.mint context-group hints', () => {
     const { byIntent, canonical } = mintHintReport(await served(), { prefix: 'ink', domain: 'family' });
     expect(Object.fromEntries(Object.entries(byIntent).map(([k, v]) => [k, [...v].sort()]))).toEqual({
       lookup: [
+        'ink_get_account',
         'ink_get_app_settings',
+        'ink_get_card',
+        'ink_get_contact',
+        'ink_get_order',
+        'ink_list_address_book',
         'ink_list_apps',
         'ink_list_categories',
         'ink_list_countries',
         'ink_list_event_types',
         'ink_list_group_types',
+        'ink_list_occasions',
+        'ink_list_orders',
+        'ink_search_cards',
       ],
       other: ['ink_begin', 'ink_login'],
     });

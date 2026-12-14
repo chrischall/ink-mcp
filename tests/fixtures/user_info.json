@@ -1,0 +1,179 @@
+{
+ "result": "ok",
+ "success": true,
+ "message": "Happy holidays from our family to yours!",
+ "thread_key": "REDACTED",
+ "id": "1001",
+ "email": "user@example.com",
+ "unique_base_id": "",
+ "joined_at": 1733776806,
+ "ask_for_address": false,
+ "mailing_address": {
+  "id": "1002",
+  "contact_type": 1,
+  "name": "Ada Lovelace",
+  "firstname": "Ada",
+  "lastname": "Lovelace",
+  "company": "",
+  "street1": "1 Example St",
+  "street2": "",
+  "state": "NC",
+  "city": "Springfield",
+  "postalcode": "00000",
+  "country": "UNITED STATES",
+  "date_created": "2024-12-12 12:35:12",
+  "date_updated": "2024-12-12 13:11:41",
+  "formatted_address": "1 Example St, Springfield",
+  "ra_name_hidden": false,
+  "verification_status": "dpv"
+ },
+ "return_address": {
+  "id": "1003",
+  "salutation": "Ada",
+  "name": "Ada Lovelace",
+  "firstname": "Ada",
+  "lastname": "Lovelace",
+  "company": "",
+  "street1": "1 Example St",
+  "street2": "",
+  "city": "Springfield",
+  "state": "NC",
+  "postalcode": "00000",
+  "country": "United States",
+  "dtUpdated": "12/12/24",
+  "has_address": true,
+  "is_military": false,
+  "is_territory": false,
+  "is_international": false,
+  "is_completed": true,
+  "supports_international_gift": true,
+  "sincerely": false,
+  "editable": true,
+  "profile_photo_url": "",
+  "profile_photo_url_large": "",
+  "formatted_address": "1 Example St, Springfield",
+  "verification_status": "verified",
+  "deletable": true,
+  "you": false,
+  "contact_type": 2,
+  "ra_name_hidden": false,
+  "formatted_address_name": "Ada Lovelace"
+ },
+ "addressbook_count": 92,
+ "firstname": "Ada",
+ "lastname": "Lovelace",
+ "country": "UNITED STATES",
+ "user_firstname": "",
+ "user_lastname": "",
+ "linked_with_provide": false,
+ "credit_count": 0,
+ "has_billinginfo": 0,
+ "payment_flag": false,
+ "last_purchase_type": "classic",
+ "is_test": false,
+ "account_customer_support_email": "user@example.com",
+ "account_customer_support_phone": "555-0100",
+ "cart": {
+  "id": "1004",
+  "items_count": 0,
+  "quantity_count": 0
+ },
+ "profile": {
+  "id": "1005",
+  "name": "Ada Lovelace",
+  "is_tester": false,
+  "firstname": "Ada",
+  "lastname": "Lovelace",
+  "order_count": 6,
+  "unique_code": "cb628839dda94437",
+  "address": {
+   "city": "Springfield",
+   "company": "",
+   "country": "UNITED STATES",
+   "date_created": "2024-12-12 12:35:12",
+   "date_updated": "2024-12-12 13:11:41",
+   "name": "Ada Lovelace",
+   "postalcode": "00000",
+   "state": "NC",
+   "street1": "1 Example St",
+   "street2": ""
+  },
+  "email": "user@example.com",
+  "ra_toggle_on": 1,
+  "envelope_rs_font_id": ""
+ },
+ "profile_photo_url": "",
+ "auto_login_hash": "REDACTED",
+ "prizestakes": {
+  "result": false,
+  "info": {
+   "home_url": "",
+   "drawer_url": "",
+   "install_fp": false,
+   "install_pb": false,
+   "install_pt": false,
+   "install_fpa": false,
+   "install_fg_or_fc": false
+  }
+ },
+ "braze_jwt": "REDACTED",
+ "session_key": "REDACTED",
+ "sc_customer_info": {
+  "result": true,
+  "customer_info": {
+   "is_mydeals_drawer_enable": true
+  }
+ },
+ "ab": {
+  "ink_gifts_perfect_gift_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "realscript_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "ink_gifts_phase_three_home_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "20221013_designer_reshuffle_experiment_01": {
+   "ab_result": "C",
+   "is_active": true
+  },
+  "20230315_mm_max_token_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "20230518_home_redesign_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "20231010_drawer_shop_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "ink_cards_sales_tax_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "ink_expensive_delivery_option_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "2_up_vertical_scrolling_experiment": {
+   "ab_result": "B",
+   "is_active": true
+  },
+  "default": {
+   "ab_result": "A",
+   "is_active": true
+  }
+ },
+ "has_webauthn_credential": false,
+ "has_password": true,
+ "fp_credits": 0,
+ "fp_bucks": 0,
+ "user_unique_code": "REDACTED",
+ "show_credits_promo": true
+}

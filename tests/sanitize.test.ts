@@ -19,6 +19,8 @@ describe('isSensitiveName', () => {
       'user_password',
       'merchant_account',
       'user_ids_that_can_refund_giftcards',
+      'braze_jwt',
+      'auto_login_hash',
     ])
       expect(isSensitiveName(n), n).toBe(true);
   });
