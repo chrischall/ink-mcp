@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import { familyMeta, summarizeCategories, viewArg, viewResponse, withoutSensitiveSettings } from './_shared.js';
+import { appSettingsResponse, familyMeta, summarizeCategories, viewArg, viewResponse } from './_shared.js';
 
 // The read/discover (🟢) surface, limited to endpoints CONFIRMED LIVE against
 // the owner's session and callable with base params alone (ENDPOINTS.md). Every
@@ -59,7 +59,7 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
       annotations: READONLY,
       _meta: familyMeta('lookup'),
     },
-    async ({ view }) => viewResponse(view, withoutSensitiveSettings(await client.post('/appsettings'))),
+    async ({ view }) => appSettingsResponse(view, await client.post('/appsettings')),
   );
 
   server.registerTool(

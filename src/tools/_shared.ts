@@ -1,4 +1,5 @@
-import { createViewKit, minifiedResult, mintMeta, stripMediaUrls, type textResult } from '@chrischall/mcp-utils';
+import { createViewKit, minifiedResult, mintMeta, type textResult } from '@chrischall/mcp-utils';
+import { redactSensitiveDeep, sanitizeDeep, stripEnvelope } from '../sanitize.js';
 
 // JSON tool result with no formatting whitespace — thin wrapper over
 // @chrischall/mcp-utils' `minifiedResult`. Ink Cards responses are large
@@ -12,11 +13,55 @@ export function jsonResponse(data: unknown): ReturnType<typeof textResult> {
 // context-groups contract). To any other client the hint is inert.
 export const familyMeta = mintMeta('family');
 
-// The catalog reads pass Ink's payload through, and compact is the generic media
-// strip. Only the category list is big enough to need its own projection.
-export const { viewArg, viewResponse } = createViewKit(['compact', 'full'], {
-  note: 'compact drops image and media URLs and keeps every other field; "full" returns the payload untouched.',
-});
+const DEFAULT_VIEW_NOTE =
+  'compact (the default) drops image/media URLs and credential-shaped fields at every depth, ' +
+  'parses JSON-in-string values into structured data, and removes the transport envelope; ' +
+  '"full" returns the payload untouched.';
+
+// The `view` argument comes from mcp-utils' createViewKit so its Zod shape (an
+// OPTIONAL enum) and the handler-arg type the SDK infers (`string | undefined`)
+// match the rest of the fleet exactly. We override the RESPONSE rendering below
+// to run Ink's recursive sanitizer, so only `viewArg` is taken from the kit.
+const kit = createViewKit(['compact', 'full'], { note: DEFAULT_VIEW_NOTE });
+
+/** The shared `view` argument: `compact` (default) or `full`. */
+export function viewArg(note?: string): ReturnType<typeof kit.viewArg> {
+  return kit.viewArg(note);
+}
+
+/**
+ * Render a tool response for the requested view. `full` returns the payload
+ * untouched (minified only). Anything else — including the default `undefined`
+ * — is compact: run the optional endpoint-specific `project`, then the
+ * recursive sanitizer (drop secrets + media at every depth, parse
+ * JSON-in-string), then strip the transport envelope.
+ */
+export function viewResponse(
+  view: string | undefined,
+  data: unknown,
+  project?: (data: unknown) => unknown,
+): ReturnType<typeof textResult> {
+  if (view === 'full') return jsonResponse(data);
+  const projected = project ? project(data) : data;
+  return jsonResponse(stripEnvelope(sanitizeDeep(projected)));
+}
+
+/**
+ * `/appsettings` is special: its payload carries Ink's debug secret, SDK keys
+ * and staff user IDs, so it must NEVER pass through raw — not even in full view.
+ * Full redacts only the sensitive-named fields (at every depth, inside
+ * JSON-string values too) and keeps everything else, including media URLs and
+ * the envelope; compact gets the normal recursive sanitize + envelope strip.
+ */
+export function appSettingsResponse(
+  view: string | undefined,
+  data: unknown,
+): ReturnType<typeof textResult> {
+  // appsettings is always an object; a null/absent payload is an empty one.
+  const payload = data !== null && typeof data === 'object' ? data : {};
+  if (view === 'full') return jsonResponse(redactSensitiveDeep(payload));
+  return jsonResponse(stripEnvelope(sanitizeDeep(payload)));
+}
 
 interface CategoryList {
   categories?: Array<{
@@ -33,11 +78,12 @@ interface CategoryList {
 /**
  * The compact category list. Live, the payload is ~740,000 characters, because
  * every filter ("pill") repeats its whole product list; this is ~1% of that. A
- * payload without a category list is passed on with only its media stripped.
+ * payload without a category list is passed on for the generic sanitizer to
+ * handle.
  */
 export function summarizeCategories(data: unknown): unknown {
   const { categories, inkgifts } = (data ?? {}) as CategoryList;
-  if (!Array.isArray(categories)) return stripMediaUrls(data);
+  if (!Array.isArray(categories)) return data;
   return {
     categories: categories.map((c) => ({
       id: c.id,
@@ -51,15 +97,4 @@ export function summarizeCategories(data: unknown): unknown {
       (g.categories ?? []).map((c) => ({ id: c.id, title: c.section_title })),
     ),
   };
-}
-
-const SENSITIVE_SETTING = /(^|[_-])(secrets?|tokens?|keys?|credentials?|user_ids)($|[_-])/i;
-
-/**
- * `/appsettings` without the fields Ink should not be sending: a debug secret,
- * SDK keys and a list of staff user IDs. Matched by name, so a new one of the
- * same kind is dropped as well.
- */
-export function withoutSensitiveSettings(data: unknown): unknown {
-  return Object.fromEntries(Object.entries(data ?? {}).filter(([name]) => !SENSITIVE_SETTING.test(name)));
 }

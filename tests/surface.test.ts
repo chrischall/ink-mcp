@@ -57,9 +57,15 @@ describe('the catalog view', () => {
   ])('%s drops image URLs by default and returns everything for view: full', async (tool) => {
     const h = await createTestHarness((s) => registerCatalogTools(s, client));
     const compact = await h.callTool(tool);
-    expect(parseToolResult(compact)).toMatchObject({ success: true, rows: [{ id: 7, name: 'Birthday' }] });
+    // compact strips the success envelope (bug #2) and media URLs (bug #1).
+    expect(parseToolResult(compact)).toMatchObject({ rows: [{ id: 7, name: 'Birthday' }] });
+    expect(JSON.stringify(parseToolResult(compact))).not.toContain('success');
     expect(JSON.stringify(compact)).not.toContain('cdn.example.com');
-    expect(parseToolResult(await h.callTool(tool, { view: 'full' }))).toEqual(payload);
+    // full is untouched for ordinary reads; app settings is never guaranteed
+    // byte-identical (it is always redacted), so assert it still carries the URL.
+    const full = parseToolResult(await h.callTool(tool, { view: 'full' }));
+    if (tool === 'ink_get_app_settings') expect(JSON.stringify(full)).toContain('cdn.example.com');
+    else expect(full).toEqual(payload);
     await h.close();
   });
 });
@@ -111,6 +117,8 @@ describe('ink_get_app_settings', () => {
   const settings = {
     success: true,
     search_enabled: '1',
+    // Matches the `password` rule and is dropped — a false positive on a flag,
+    // accepted because the rule errs toward dropping (noted in the PR).
     pca_refund_after_password: '1',
     calendar_reminder_config: '{"keywords":"birthday"}',
     legal_urls: '{"privacy_url":"https://example.com/privacy"}',
@@ -130,12 +138,37 @@ describe('ink_get_app_settings', () => {
     return out;
   };
 
-  it.each([{}, { view: 'full' }])('leaves out the keys, secrets and user IDs Ink sends (%o)', async (args) => {
-    expect(await read({ ...settings, ...sensitive }, args)).toEqual(settings);
+  // Both views drop the secrets/keys/merchant-id/staff-ids and parse the
+  // JSON-encoded string values into structured data (bug #1). Compact also
+  // strips the success envelope (bug #2); full keeps it.
+  const structured = {
+    search_enabled: '1',
+    calendar_reminder_config: { keywords: 'birthday' },
+    legal_urls: { privacy_url: 'https://example.com/privacy' },
+  };
+
+  it('full view keeps the envelope but drops every sensitive field, parsing nested JSON', async () => {
+    expect(await read({ ...settings, ...sensitive }, { view: 'full' })).toEqual({
+      success: true,
+      ...structured,
+    });
+  });
+
+  it('compact view also strips the success envelope', async () => {
+    expect(await read({ ...settings, ...sensitive }, {})).toEqual(structured);
+  });
+
+  it('drops a CDN URL nested inside a JSON-string value in compact', async () => {
+    const out = await read(
+      { success: true, deals_thumbnail_overlay_info: '{"img":"https://cdn.x/o.png","label":"Sale"}' },
+      {},
+    );
+    expect(out).toEqual({ deals_thumbnail_overlay_info: { label: 'Sale' } });
   });
 
   it('copes with an empty payload', async () => {
     expect(await read(null, {})).toEqual({});
+    expect(await read(null, { view: 'full' })).toEqual({});
   });
 });
 
