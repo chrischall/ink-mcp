@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callConfirmed, confirmPreview, createTestHarness, parseToolResult, textOf } from '@chrischall/mcp-utils/test';
+import { DESIGN_LIFETIME_MS } from '../src/card-cache.js';
 import type { InkClient } from '../src/client.js';
 import { registerCardTools } from '../src/tools/cards.js';
 import { registerCartTools } from '../src/tools/cart.js';
@@ -36,9 +37,33 @@ interface Fake {
   unsignable?: boolean;
 }
 
+/** Throws on any change: a design is used again, so nothing may write to it. */
+function frozen<T>(value: T): T {
+  if (value && typeof value === 'object') Object.values(Object.freeze(value)).forEach(frozen);
+  return value;
+}
+
+/** What `GET /cart` says about a card sent to `POST /cart`: everything but the design itself. */
+function cartItem(body: Record<string, any>): Record<string, unknown> {
+  const picture = (placement: string, id: unknown) =>
+    id ? [{ placement, photo_id: id, photo_url: `https://photos.test/${String(id).replace(/\.\w+$/, '')}.1680.0.0.${/png$/.test(String(id)) ? 'png' : 'jpg'}` }] : [];
+  return {
+    item_id: 'i1', title: 'Breakdance Gpa', price: 450, quantity: 1, template_name: body.template,
+    subproduct_id: body.subproduct_id, subproduct_category_id: body.category_id, subproduct_option_id: body.style_id,
+    media_areas: [
+      { placement: 'message', message: body.message },
+      ...body.front_messages.flatMap((message: string, i: number) => (message ? [{ placement: `frontmessage_${i}`, message }] : [])),
+      ...body.front_images_photo_ids.flatMap((id: string, i: number) => picture(`front_${i}`, id)),
+      ...picture('i_i_0', body.inner_images_photo_ids[0]),
+      ...picture('sign', body.signature_photo_id),
+    ],
+  };
+}
+
 /** A stand-in for Ink that records every call in order. */
 function fakeInk(o: Fake = {}) {
   const calls: Array<{ path: string; body?: Record<string, any> }> = [];
+  const downloads: string[] = [];
   let cart = o.cart === undefined ? [] : o.cart;
   const client = {
     async get(path: string) {
@@ -49,7 +74,7 @@ function fakeInk(o: Fake = {}) {
       calls.push({ path, body });
       if (path === '/api/v1/signature/list') return { signatures: [{ signature_id: 5, photo_id: 50, photo_url: 'https://photos.test/s.0.0.0.png' }] };
       if (path === '/product/list') return { products: [{ id: 12857, name: 'Breakdance Gpa' }] };
-      if (path === '/design.uucd_templates') return templatesReply({ bareFront: o.bare, unsignable: o.unsignable });
+      if (path === '/design.uucd_templates') return frozen(templatesReply({ bareFront: o.bare, unsignable: o.unsignable }));
       if (path === '/design.ink_make_text2') {
         const unlimited = JSON.parse(body.makeTextV2)[7].max_height === 9000;
         return { image: png(800, unlimited ? 900 : 300), size: o.tooLong ? 7.842 : 22.5, leading: 5.22, request_id: 'r' };
@@ -63,7 +88,7 @@ function fakeInk(o: Fake = {}) {
         return { preview_url: `https://preview.test/${body.side}${cut ? '?cut' : ''}` };
       }
       if (path === '/cart') {
-        cart = o.lost ? [] : [{ item_id: 'i1', title: 'Breakdance Gpa', price: 450 }];
+        cart = o.lost ? [] : [cartItem(body)];
         return { item_id: 'i1' };
       }
       throw new Error(`unexpected ${path}`);
@@ -78,6 +103,7 @@ function fakeInk(o: Fake = {}) {
       return {};
     },
     async downloadImage(url: string) {
+      downloads.push(url);
       // As Ink does: only the original keeps the EXIF orientation.
       if (url.endsWith('.0.0.0.jpg')) return jpeg(1600, 900, 6);
       if (url.endsWith('.0.0.0.png')) return Buffer.from(png(900, 1600).split(',')[1]!, 'base64');
@@ -85,7 +111,7 @@ function fakeInk(o: Fake = {}) {
       return Buffer.from(url);
     },
   };
-  return { client, calls, sent: (path: string) => calls.filter((c) => c.path === path) };
+  return { client, calls, downloads, sent: (path: string) => calls.filter((c) => c.path === path) };
 }
 
 async function open(o?: Fake) {
@@ -465,4 +491,161 @@ it('reads photos from ~/Downloads/ink-mcp unless told otherwise', async () => {
   const { getUploadDir } = await import('../src/config.js');
   expect(getUploadDir()).toBe(join(process.env.HOME!, 'Downloads', 'ink-mcp'));
   mkdirSync(getUploadDir(), { recursive: true });
+});
+
+describe('requests', () => {
+  // Every request to Ink, pictures included: what a user waits for.
+  const photos = [{ path: 'a.jpg' }, { path: 'b.jpg' }];
+  const front_text = ['Ada', '', 'Est. 2026'];
+  const counter = (ink: { calls: unknown[]; downloads: unknown[] }) => {
+    let before = 0;
+    return () => {
+      const total = ink.calls.length + ink.downloads.length;
+      const made = total - before;
+      before = total;
+      return made;
+    };
+  };
+
+  /** Agree the wording, confirm the card, then look at the cart twice. */
+  async function flow(args: Record<string, unknown>) {
+    const ink = await open();
+    const made = counter(ink);
+    const counts: Record<string, number> = {};
+    const { photos: _photos, ...wording } = args;
+    await ink.h.callTool('ink_preview_message', wording);
+    counts.preview = made();
+    const { confirmToken } = await confirmPreview(ink.h, 'ink_prepare_card', args);
+    counts.ask = made();
+    const asked = ink.calls.length;
+    expect(parseToolResult((await ink.h.callTool('ink_prepare_card', { ...args, confirmToken })) as never)).toMatchObject({ in_cart: true });
+    counts.confirmed = made();
+    const confirmed = ink.calls.slice(asked).map((c) => c.path);
+    const drawnFor = async () => {
+      const from = ink.calls.length;
+      expect(images(await ink.h.callTool('ink_get_cart', {}))).toHaveLength(2);
+      return ink.calls.slice(from).flatMap((c) => (c.path === '/design.uucd_preview' ? [c.body!.file_data] : []));
+    };
+    const redrawn = await drawnFor();
+    counts.cart = made();
+    await drawnFor();
+    counts.cartAgain = made();
+    await ink.h.close();
+    return { counts, confirmed, redrawn, fileData: ink.sent('/cart')[0]!.body!.file_data as string };
+  }
+
+  it('a typical card takes 20, from the wording to the cart', async () => {
+    const { counts } = await flow({ ...CARD, photos });
+    expect(counts).toEqual({ preview: 5, ask: 1, confirmed: 9, cart: 5, cartAgain: 5 }); // was 5, 4, 12, 9, 9
+  });
+
+  it('a card with front text takes 26', async () => {
+    const { counts } = await flow({ ...CARD, photos, front_text });
+    expect(counts).toEqual({ preview: 11, ask: 1, confirmed: 9, cart: 5, cartAgain: 5 }); // was 11, 8, 16, 9, 9
+  });
+
+  it('still draws every side and reads the cart on both sides of filling it, after confirmation', async () => {
+    const { confirmed, redrawn, fileData } = await flow({ ...CARD, photos, front_text, color: 'Gold' });
+    expect(confirmed).toEqual([
+      'GET /cart', 'upload a.jpg', 'upload b.jpg', '/design.uucd_preview', '/design.uucd_preview', '/cart', 'GET /cart',
+    ]);
+    expect(redrawn).toEqual([fileData, fileData]);
+  });
+
+  it('shows a cart from an earlier run without the cut-off check, and downloads each photo once', async () => {
+    const ink = await open({ cart: [IN_CART], tooLong: true });
+    const made = counter(ink);
+    await ink.h.callTool('ink_get_cart', {});
+    expect(made()).toBe(12); // was 13: cart, design, message, 3 photos, 3 sides drawn and downloaded
+    expect(ink.sent('/design.ink_make_text2')).toHaveLength(1);
+    const first = ink.sent('/design.uucd_preview')[0]!.body!.file_data;
+    await ink.h.callTool('ink_get_cart', {});
+    expect(made()).toBe(7); // was 13
+    expect(ink.sent('/design.uucd_preview').at(-1)!.body!.file_data).toBe(first);
+    expect(ink.downloads.filter((u) => u.startsWith('https://photos.test/'))).toHaveLength(3);
+    await ink.h.close();
+  });
+
+  it('checks a message again only when something about it changed', async () => {
+    const { h, sent } = await open({ tooLong: true });
+    const texts = () => sent('/design.ink_make_text2').length;
+    expect(parseToolResult((await h.callTool('ink_preview_message', CARD)) as never)).toMatchObject({ fits: false });
+    expect(texts()).toBe(2);
+    expect(parseToolResult((await h.callTool('ink_preview_message', CARD)) as never)).toMatchObject({ fits: false });
+    expect(texts()).toBe(2);
+    await h.callTool('ink_preview_message', { ...CARD, message: 'Shorter' });
+    await h.callTool('ink_preview_message', { ...CARD, format: 'folded' });
+    expect(texts()).toBe(6);
+    await h.close();
+  });
+
+  it('refuses front text that is too long every time, and checks new text', async () => {
+    const { h, sent } = await open();
+    const long = { ...CARD, front_text: ['Ada', '', 'A line that is far too long'] };
+    for (let i = 0; i < 2; i++) expect(textOf((await h.callTool('ink_preview_message', long)) as never)).toMatch(/too long for one line/);
+    expect(sent('/design.uucd_preview')).toHaveLength(6); // all the text, then each field alone; was 12
+    await h.callTool('ink_preview_message', { ...CARD, front_text });
+    expect(sent('/design.uucd_preview')).toHaveLength(10); // two for the check, two to show
+    await h.close();
+  });
+
+  it('downloads a saved signature once, but reads the saved list every time', async () => {
+    const { h, sent, downloads } = await open({ bare: true });
+    await callConfirmed(h, 'ink_prepare_card', { ...CARD, signature: { signature_id: 5 } });
+    expect(downloads.filter((u) => u.startsWith('https://photos.test/'))).toHaveLength(1);
+    expect(sent('/api/v1/signature/list')).toHaveLength(2);
+    await h.close();
+  });
+
+  it('reads the design again after five minutes', async () => {
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start); // before open(): the cache takes its clock then
+    const { h, sent } = await open();
+    const reads = async (at: number) => {
+      now.mockReturnValue(start + at);
+      await h.callTool('ink_preview_message', CARD);
+      return ['/product/list', '/design.uucd_templates', '/design.ink_make_text2'].map((p) => sent(p).length);
+    };
+    expect(await reads(0)).toEqual([1, 1, 1]);
+    expect(await reads(DESIGN_LIFETIME_MS - 1)).toEqual([1, 1, 1]);
+    expect(await reads(DESIGN_LIFETIME_MS)).toEqual([2, 2, 2]);
+    now.mockRestore();
+    await h.close();
+  });
+
+  it('reads the design again once Ink could not draw with it', async () => {
+    const fake: Fake = { brokenPreview: true };
+    const { h, sent } = await open(fake);
+    expect(textOf((await h.callTool('ink_preview_message', CARD)) as never)).toMatch(/generatePreviewExternal/);
+    fake.brokenPreview = false;
+    expect(images(await h.callTool('ink_preview_message', CARD))).toHaveLength(1);
+    expect(sent('/design.uucd_templates')).toHaveLength(2);
+    expect(sent('/design.ink_make_text2')).toHaveLength(2);
+    await h.close();
+  });
+
+  it.each([
+    ['/product/list', null, /no card 12857 in category 3/],
+    ['/design.uucd_templates', null, /no design/],
+    ['/design.ink_make_text2', { size: 22.5 }, /did not render/],
+  ])('does not keep a useless reply from %s', async (path, bad, re) => {
+    const { h, client } = await open();
+    const post = client.post;
+    client.post = async (p, body) => (p === path ? (bad as never) : post(p, body));
+    expect(textOf((await h.callTool('ink_preview_message', CARD)) as never)).toMatch(re);
+    client.post = post;
+    expect(images(await h.callTool('ink_preview_message', CARD))).toHaveLength(1);
+    await h.close();
+  });
+
+  it('shares a read in progress, and nothing between two clients', async () => {
+    const a = await open();
+    await Promise.all([a.h.callTool('ink_preview_message', CARD), a.h.callTool('ink_preview_message', CARD)]);
+    expect(a.sent('/design.uucd_templates')).toHaveLength(1);
+    const b = await open();
+    await b.h.callTool('ink_preview_message', CARD);
+    expect(b.sent('/design.uucd_templates')).toHaveLength(1);
+    await a.h.close();
+    await b.h.close();
+  });
 });
