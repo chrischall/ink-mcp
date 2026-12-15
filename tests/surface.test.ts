@@ -15,12 +15,13 @@ import { registerCatalogTools } from '../src/tools/catalog.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerContactTools } from '../src/tools/contacts.js';
 import { registerCardTools } from '../src/tools/cards.js';
+import { registerDeliveryTools } from '../src/tools/delivery.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
   listRegisteredTools(
-    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools].map(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools, registerDeliveryTools].map(
       (r) => (s) => r(s, none),
     ),
   );
@@ -28,7 +29,7 @@ const served = () =>
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(29);
+    expect(tools).toHaveLength(31);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -52,7 +53,9 @@ describe('_meta.mint context-group hints', () => {
         'ink_list_occasions',
         'ink_list_orders',
         'ink_preview_message',
+        'ink_quote_card',
         'ink_search_cards',
+        'ink_verify_address',
       ],
       change: [
         'ink_add_contact_to_group',
