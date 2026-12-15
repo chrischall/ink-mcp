@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/chrischall/ink-mcp/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* account tools, recursive compact sanitizer, and corrected catalog dates ([#1](https://github.com/chrischall/ink-mcp/issues/1)) ([a2c8b48](https://github.com/chrischall/ink-mcp/commit/a2c8b482e59e34a69c868663b4bd56a00b295e68))
+* delete contacts, manage occasions and groups, and suggest card messages ([#5](https://github.com/chrischall/ink-mcp/issues/5)) ([9696ace](https://github.com/chrischall/ink-mcp/commit/9696ace7f5f6019e707844200164b114e52a4a9b))
+
+
+### Bug Fixes
+
+* **deps:** update @chrischall/mcp-utils to 3.14.0 ([#6](https://github.com/chrischall/ink-mcp/issues/6)) ([5014b54](https://github.com/chrischall/ink-mcp/commit/5014b547c6ca43ddb8572afe76dfd16fc84db209))
+
+
+### Documentation
+
+* record how the Ink app uploads photos and fills the cart ([#4](https://github.com/chrischall/ink-mcp/issues/4)) ([192bde0](https://github.com/chrischall/ink-mcp/commit/192bde073fcca7853cfc00fb98414c2260e018dd))
+
 ## 0.4.0 (2026-12-14)
 
 
