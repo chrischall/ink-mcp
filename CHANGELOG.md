@@ -5,35 +5,35 @@
 
 ### Features
 
-* choose a card's color and sign it ([#15](https://github.com/chrischall/ink-mcp/issues/15)) ([19cd7ee](https://github.com/chrischall/ink-mcp/commit/19cd7eeccfb4b630c455687706f421dcbb84b054))
-* fill the text fields on the front of a card ([#13](https://github.com/chrischall/ink-mcp/issues/13)) ([62953ac](https://github.com/chrischall/ink-mcp/commit/62953accac718ef389e961b051653daa1514b827))
-* preview card messages and put finished cards in the Ink cart ([#7](https://github.com/chrischall/ink-mcp/issues/7)) ([6ebfffb](https://github.com/chrischall/ink-mcp/commit/6ebfffbac257825de4624c94944106a1e87b51d9))
-* price a card, confirm its recipients, and verify addresses ([#10](https://github.com/chrischall/ink-mcp/issues/10)) ([6896a56](https://github.com/chrischall/ink-mcp/commit/6896a5682447e8b3766f4e38f8ab0868b0202773))
-* save a signature and sign cards with it ([#16](https://github.com/chrischall/ink-mcp/issues/16)) ([736b874](https://github.com/chrischall/ink-mcp/commit/736b87493ea4f3afcdb0b63d922ee8f575bae877))
-* show the Ink cart and remove a card from it ([#9](https://github.com/chrischall/ink-mcp/issues/9)) ([01274c5](https://github.com/chrischall/ink-mcp/commit/01274c5d976ba0cd167ecd2cb182695ab0dbc816))
+* choose a card's color and sign it ([#15](https://github.com/chrischall/ink-mcp/issues/15)) ([e96a69f](https://github.com/chrischall/ink-mcp/commit/e96a69fa951bb8ae5768637983078e8c4c4c80e6))
+* fill the text fields on the front of a card ([#13](https://github.com/chrischall/ink-mcp/issues/13)) ([c01abd1](https://github.com/chrischall/ink-mcp/commit/c01abd14eda1a823a20b91d303a72688f07765fe))
+* preview card messages and put finished cards in the Ink cart ([#7](https://github.com/chrischall/ink-mcp/issues/7)) ([2c5ef88](https://github.com/chrischall/ink-mcp/commit/2c5ef88284dc51c1f348dd328807c0b7888c13b7))
+* price a card, confirm its recipients, and verify addresses ([#10](https://github.com/chrischall/ink-mcp/issues/10)) ([84734d1](https://github.com/chrischall/ink-mcp/commit/84734d11ba25aa09f632e5d5b6309201c7be24c7))
+* save a signature and sign cards with it ([#16](https://github.com/chrischall/ink-mcp/issues/16)) ([5859e55](https://github.com/chrischall/ink-mcp/commit/5859e55efef1c248f84b2d2fbd466203ce2bcef9))
+* show the Ink cart and remove a card from it ([#9](https://github.com/chrischall/ink-mcp/issues/9)) ([2f21738](https://github.com/chrischall/ink-mcp/commit/2f21738b5cf6430599172bdf4d0ce30bdea5930a))
 
 
 ### Bug Fixes
 
-* pass the photo folder setting to the plugin and start from a local build ([#12](https://github.com/chrischall/ink-mcp/issues/12)) ([d2b9958](https://github.com/chrischall/ink-mcp/commit/d2b99584377501dbccf777de1a134c3f10884fa8))
+* pass the photo folder setting to the plugin and start from a local build ([#12](https://github.com/chrischall/ink-mcp/issues/12)) ([d1f7015](https://github.com/chrischall/ink-mcp/commit/d1f701543b5d8ea089b2e9e93721e2fbcd0e4b64))
 
 ## [0.5.0](https://github.com/chrischall/ink-mcp/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
 ### Features
 
-* account tools, recursive compact sanitizer, and corrected catalog dates ([#1](https://github.com/chrischall/ink-mcp/issues/1)) ([a2c8b48](https://github.com/chrischall/ink-mcp/commit/a2c8b482e59e34a69c868663b4bd56a00b295e68))
-* delete contacts, manage occasions and groups, and suggest card messages ([#5](https://github.com/chrischall/ink-mcp/issues/5)) ([9696ace](https://github.com/chrischall/ink-mcp/commit/9696ace7f5f6019e707844200164b114e52a4a9b))
+* account tools, recursive compact sanitizer, and corrected catalog dates ([#1](https://github.com/chrischall/ink-mcp/issues/1)) ([81e4a22](https://github.com/chrischall/ink-mcp/commit/81e4a220c5350c6e98e1dc4070c049e6d52d458c))
+* delete contacts, manage occasions and groups, and suggest card messages ([#5](https://github.com/chrischall/ink-mcp/issues/5)) ([7ed8c4b](https://github.com/chrischall/ink-mcp/commit/7ed8c4b4b662f2ca120dd801e000e75925973784))
 
 
 ### Bug Fixes
 
-* **deps:** update @chrischall/mcp-utils to 3.14.0 ([#6](https://github.com/chrischall/ink-mcp/issues/6)) ([5014b54](https://github.com/chrischall/ink-mcp/commit/5014b547c6ca43ddb8572afe76dfd16fc84db209))
+* **deps:** update @chrischall/mcp-utils to 3.14.0 ([#6](https://github.com/chrischall/ink-mcp/issues/6)) ([fe69f66](https://github.com/chrischall/ink-mcp/commit/fe69f6669dd613c7bde60322a14d416b6dd9b4bf))
 
 
 ### Documentation
 
-* record how the Ink app uploads photos and fills the cart ([#4](https://github.com/chrischall/ink-mcp/issues/4)) ([192bde0](https://github.com/chrischall/ink-mcp/commit/192bde073fcca7853cfc00fb98414c2260e018dd))
+* record how the Ink app uploads photos and fills the cart ([#4](https://github.com/chrischall/ink-mcp/issues/4)) ([19a0050](https://github.com/chrischall/ink-mcp/commit/19a00503436d8eea3abfd14f21fb0519031ee3f9))
 
 ## 0.4.0 (2026-12-14)
 
