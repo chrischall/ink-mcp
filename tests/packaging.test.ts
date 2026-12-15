@@ -46,6 +46,9 @@ const REGISTERED = [
   'ink_quote_card',
   'ink_verify_address',
   'ink_upload_slots',
+  'ink_list_signatures',
+  'ink_save_signature',
+  'ink_delete_signature',
 ];
 
 describe('packaging', () => {

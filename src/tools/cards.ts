@@ -5,7 +5,7 @@ import {
   confirmTokenParam,
   confirmWrite,
 } from '@chrischall/mcp-utils';
-import { registerUploadSlotsTool, type UploadSource } from '@chrischall/mcp-utils/export';
+import { registerUploadSlotsTool } from '@chrischall/mcp-utils/export';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import {
@@ -18,9 +18,10 @@ import {
   type Design,
   type Format,
 } from '../card-design.js';
-import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, readPhoto } from '../photos.js';
+import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, describeFile, photoFields, readPhoto } from '../photos.js';
 import { cardDrawing } from './card-drawing.js';
 import { NOT_ORDERED, readCart } from './cart.js';
+import { savedSignature } from './signatures.js';
 import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
 
 // Previewing a card and putting one in the Ink cart. cart.ts shows and empties that cart, and delivery.ts
@@ -54,12 +55,11 @@ const cardInput = {
     .describe('Text for the front, on cards with front_text_fields: one for each field, in that order, each on one line. "" leaves a field empty.'),
 };
 
-const photoInput = z.object({
-  path: z.string().optional().describe('Local install: a JPEG or PNG in the upload folder (INK_UPLOAD_DIR, default ~/Downloads/ink-mcp).'),
-  blobKey: z.string().optional().describe(`Hosted connector: the blobKey from ${UPLOAD_SLOT_TOOL}, after the photo was PUT to it.`),
-});
+const photoInput = z.object(photoFields);
 
-const describeFile = (f: UploadSource) => ({ file: f.fileName, size_bytes: f.sizeBytes, sha256: f.sha256 });
+const signatureInput = photoInput.extend({
+  signature_id: z.union([z.string(), z.number()]).optional().describe('A saved signature, from ink_list_signatures. Use it instead of path or blobKey.'),
+});
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -140,9 +140,9 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
           .default([])
           .describe('One photo for each slot on the front, in slot order. ink_preview_message lists the slots and where each one is. Each is cropped to fill its slot.'),
         inside_photo: photoInput.optional().describe('Folded cards only: a photo for the inside. Leave out to keep it blank.'),
-        signature: photoInput
+        signature: signatureInput
           .optional()
-          .describe("A picture of the sender's signature, printed under the message. PNG only, cropped close to the ink, because blank space around it makes it print smaller. Best on a see-through background: a white one can show as a pale box on a tinted card."),
+          .describe("A picture of the sender's signature, printed under the message: a saved one, or a PNG cropped close to the ink, because blank space around it makes it print smaller. Best on a see-through background: a white one can show as a pale box on a tinted card."),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -162,7 +162,12 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       if (signature && !empty.signatureBox) throw refuse('this card has no place for a signature', 'Leave signature out.');
       const refs = inside_photo ? [...photos, inside_photo] : photos;
       const pictures = await Promise.all(refs.map((ref) => readPhoto(ref)));
-      const signed = signature ? await readPhoto(signature, ['image/png']) : undefined;
+      const { signature_id, ...file } = signature ?? {};
+      if (signature_id !== undefined && (file.path ?? file.blobKey) !== undefined) {
+        throw refuse('got both a saved signature and a picture of one', 'Pass signature_id, or path or blobKey, but not both.');
+      }
+      const saved = signature_id === undefined ? undefined : await savedSignature(client, String(signature_id));
+      const signed = signature && !saved ? await readPhoto(file, ['image/png']) : undefined;
       const files = signed ? [...pictures, signed] : pictures;
       const sizes = files.map((f) => uprightImageSize(f.bytes));
 
@@ -180,6 +185,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         summary:
           `Put "${card.name}" (${format}) in the Ink cart` +
           (uploads.length > 0 ? `, uploading ${uploads.join(' and ')} to Ink` : '') +
+          (saved ? ', signed with the saved signature' : '') +
           (replaced.length > 0 ? `. This REPLACES what is in the cart: ${replaced.map((i) => i.title).join(', ')}` : ''),
         account: undefined,
         target: card.id,
@@ -194,6 +200,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
             front_text: frontTexts(design),
             photos: pictures.map(describeFile),
             ...(signed ? { signature: describeFile(signed) } : {}),
+            ...(saved ? { signature: { signature_id } } : {}),
             replaces: replaced.map((i) => ({ item_id: i.item_id, title: i.title })),
           },
         },
@@ -205,7 +212,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       for (const [i, file] of files.entries()) uploaded.push({ id: await client.uploadPhoto(file), ...sizes[i]! });
       const front = uploaded.slice(0, photos.length);
       const inside = inside_photo ? uploaded[photos.length] : undefined;
-      const sign = signed ? uploaded.at(-1)! : undefined;
+      const sign = signed ? uploaded.at(-1) : saved;
 
       // Ink's cart accepts broken designs, so the card has to render before it is sent.
       const placed = placeMessage(sign ? placeSignature(design, sign) : design, message, render);
@@ -265,7 +272,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
 
   registerUploadSlotsTool(server, {
     name: UPLOAD_SLOT_TOOL,
-    consumers: 'ink_prepare_card (`photos[].blobKey`, `inside_photo.blobKey` or `signature.blobKey`); the stored copy is deleted once the card is in the cart',
+    consumers: 'ink_save_signature, or ink_prepare_card (`photos[].blobKey`, `inside_photo.blobKey` or `signature.blobKey`); the stored copy is deleted once it is used',
     allowedMime: PHOTO_MIME_TYPES,
     maxBytes: MAX_PHOTO_BYTES,
     noStoreHint: 'On a local install, put the photo in the upload folder (INK_UPLOAD_DIR) and pass its `path` instead.',

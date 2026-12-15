@@ -8,6 +8,7 @@ import { registerAccountTools } from './tools/account.js';
 import { registerContactTools } from './tools/contacts.js';
 import { registerCardTools } from './tools/cards.js';
 import { registerCartTools } from './tools/cart.js';
+import { registerSignatureTools } from './tools/signatures.js';
 import { registerDeliveryTools } from './tools/delivery.js';
 import { VERSION } from './version.js';
 
@@ -29,6 +30,7 @@ await runMcp({
     registerContactTools,
     registerCardTools,
     registerCartTools,
+    registerSignatureTools,
     registerDeliveryTools,
   ],
   banner:

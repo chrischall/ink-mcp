@@ -75,7 +75,9 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_remove_from_cart` | Take a card out of the cart. Confirm-gated. |
 | `ink_quote_card` | Price the card in the cart for the contacts you pick: who it would go to, the total with tax and postage, and arrival estimates. Orders nothing. |
 | `ink_verify_address` | Check a typed address or a saved contact's address, and see what Ink corrects. Changes nothing. |
-| `ink_upload_slots` | Hosted connector: get a signed URL to upload a photo to, for `ink_prepare_card`. |
+| `ink_list_signatures` | List the signatures saved on your account, with a picture of each. |
+| `ink_save_signature` / `ink_delete_signature` | Save a PNG of your signature to sign cards with, or delete a saved one. Confirm-gated. |
+| `ink_upload_slots` | Hosted connector: get a signed URL to upload a photo or signature to. |
 | `ink_upsert_contact` | Create a saved contact (needs name, street, city and postal code), or update one and keep every field you leave out. Confirm-gated (preview → confirm). |
 | `ink_delete_contact` | Delete a saved contact with its occasions and groups. Cannot be undone. Confirm-gated. |
 | `ink_upsert_occasion` | Add an occasion (birthday, anniversary, holiday) to a contact, or move a saved one to another date. Confirm-gated. |
@@ -83,7 +85,7 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_add_contact_to_group` | Add a contact to a group such as Family or Friends. Confirm-gated. |
 | `ink_remove_contact_from_group` | Take a contact out of a group. Confirm-gated. |
 
-All reads offer `view: "compact"` (default) and `view: "full"`. The eight confirm-gated tools are the only writes: six change the address book, and `ink_prepare_card` and `ink_remove_from_cart` change the cart. Checkout/payment/fraud endpoints are intentionally excluded; the one billing call is the price check behind `ink_quote_card`.
+All reads offer `view: "compact"` (default) and `view: "full"`. The ten confirm-gated tools are the only writes: six change the address book, two change the saved signatures, and `ink_prepare_card` and `ink_remove_from_cart` change the cart. Checkout/payment/fraud endpoints are intentionally excluded; the one billing call is the price check behind `ink_quote_card`.
 
 ### Making a card
 
@@ -95,10 +97,11 @@ All reads offer `view: "compact"` (default) and `view: "full"`. The eight confir
 
 Photos are JPEG or PNG, up to 25 MB. On a local install, put them in `INK_UPLOAD_DIR`; on a hosted one, use `ink_upload_slots`. Each is cropped evenly to fill its slot.
 
+To sign cards, save your signature once with `ink_save_signature`, or pass a picture of it to `ink_prepare_card`. Use a PNG cropped close to the ink, ideally with a see-through background.
+
 What it cannot do:
 
 - **Check out.** This server stops at the cart, and the Ink app has no screen that shows it.
-- **Use a signature saved in the app.** Pass a PNG picture of one instead, cropped close and ideally with a see-through background.
 - **Save recipients with the card.** Ink's cart does not store them.
 - **Confirm addresses outside the United States.** Ink accepts them without checking, and `ink_verify_address` says so.
 
