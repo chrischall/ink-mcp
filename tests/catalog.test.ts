@@ -10,7 +10,7 @@ function stubClient(): { client: InkClient; get: ReturnType<typeof vi.fn>; post:
 }
 
 describe('catalog tools', () => {
-  it('registers exactly the six read-only catalog tools', async () => {
+  it('registers exactly the read-only catalog tools', async () => {
     const { client } = stubClient();
     const h = await createTestHarness((s) => registerCatalogTools(s, client));
     const names = (await h.listTools()).map((t) => t.name).sort();
@@ -21,6 +21,7 @@ describe('catalog tools', () => {
       'ink_list_countries',
       'ink_list_event_types',
       'ink_list_group_types',
+      'ink_list_message_ideas',
     ]);
     await h.close();
   });

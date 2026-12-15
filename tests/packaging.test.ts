@@ -32,6 +32,12 @@ const REGISTERED = [
   'ink_search_cards',
   'ink_get_card',
   'ink_upsert_contact',
+  'ink_list_message_ideas',
+  'ink_delete_contact',
+  'ink_upsert_occasion',
+  'ink_delete_occasion',
+  'ink_add_contact_to_group',
+  'ink_remove_contact_from_group',
 ];
 
 describe('packaging', () => {

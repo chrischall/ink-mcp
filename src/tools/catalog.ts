@@ -1,10 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import { McpToolError } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import {
   annotateEventTypes,
   appSettingsResponse,
   familyMeta,
+  jsonResponse,
+  messageIdeas,
   summarizeCategories,
   summarizeCountries,
   today,
@@ -127,5 +130,43 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup'),
     },
     async ({ view }) => viewResponse(view, await client.post('/group_type/list')),
+  );
+
+  server.registerTool(
+    'ink_list_message_ideas',
+    {
+      description:
+        "Ink's suggested messages to write inside a card. Lists the categories that have some (Birthday, " +
+        'Wedding, Sympathy, …); pass a category to get its messages grouped by theme. Read-only.',
+      inputSchema: z.object({
+        category: z.string().optional().describe('A category name or id from this tool, e.g. "Birthday".'),
+        view: viewArg('compact is the summary; "full" returns every message, about 40,000 characters.'),
+      }),
+      annotations: READONLY,
+      _meta: familyMeta('lookup', { aliases: ['what to write in a card', 'card message', 'greetings'] }),
+    },
+    async ({ category, view }) => {
+      const data = await client.get('/api/v1/sentiment/list');
+      if (view === 'full') return jsonResponse(data);
+      const categories = messageIdeas(data);
+      if (category === undefined) {
+        return jsonResponse({
+          categories: categories.map(({ id, name, themes }) => ({
+            id,
+            name,
+            themes: themes.map((t) => t.theme),
+            message_count: themes.reduce((n, t) => n + t.messages.length, 0),
+          })),
+        });
+      }
+      const needle = category.trim().toLowerCase();
+      const match = categories.find((c) => String(c.id) === needle || String(c.name).toLowerCase() === needle);
+      if (!match) {
+        throw new McpToolError(`ink-mcp: no message ideas for "${category}"`, {
+          hint: 'Call ink_list_message_ideas without a category to see which ones have messages.',
+        });
+      }
+      return jsonResponse(match);
+    },
   );
 }

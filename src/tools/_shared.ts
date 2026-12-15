@@ -146,6 +146,35 @@ export function annotateEventTypes(data: unknown, todayStr: string = today()): u
   };
 }
 
+interface MessageIdeas {
+  data?: Array<{
+    category_id?: unknown;
+    category_name?: unknown;
+    sentiment_messages?: Array<{ sentiment_category?: unknown; messages?: Array<{ message_text?: unknown }> }>;
+  }>;
+}
+
+/**
+ * Ink's suggested card messages as `{id, name, themes: [{theme, messages}]}`.
+ * About half the categories are placeholders with no messages; those are dropped.
+ */
+export function messageIdeas(
+  data: unknown,
+): Array<{ id: unknown; name: unknown; themes: Array<{ theme: string; messages: unknown[] }> }> {
+  return ((data as MessageIdeas | null)?.data ?? [])
+    .map((c) => ({
+      id: c.category_id,
+      name: c.category_name,
+      themes: (c.sentiment_messages ?? [])
+        .map((s) => ({
+          theme: String(s.sentiment_category ?? '').trim(),
+          messages: (s.messages ?? []).map((m) => m.message_text),
+        }))
+        .filter((t) => t.messages.length > 0),
+    }))
+    .filter((c) => c.themes.length > 0);
+}
+
 interface CountryList {
   countries?: Array<{ name?: unknown; code?: unknown; timing?: unknown; states?: unknown[] } & Record<string, unknown>>;
 }
