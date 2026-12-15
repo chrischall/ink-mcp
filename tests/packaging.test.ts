@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   checkPackaging,
@@ -52,6 +53,12 @@ describe('packaging', () => {
     expect(
       checkPackaging({ root, requireFiles: ['.mcp.json', 'server.json', '.claude-plugin'] }),
     ).toEqual([]);
+  });
+
+  it('the plugin config passes on every setting the manifest offers', () => {
+    const json = (file: string) => JSON.parse(readFileSync(join(root, file), 'utf8'));
+    const passed = Object.keys(json('.mcp.json').mcpServers.ink.env);
+    expect(passed).toEqual(expect.arrayContaining(Object.keys(json('manifest.json').server.mcp_config.env)));
   });
 
   it('manifest.json#tools names exactly the registered tools, and the README too', () => {

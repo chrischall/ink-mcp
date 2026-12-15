@@ -1,23 +1,15 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { McpToolError } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { formatOf } from '../card-design.js';
-import { readCart } from './cards.js';
-import { familyMeta, jsonResponse } from './_shared.js';
+import { contactIn, readAddressBook } from './address-book.js';
+import { readCart } from './cart.js';
+import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
 
 // What the card in the cart would cost and who it would go to, and address
 // checks. `/billing/cart/info` is the one billing call this server makes, by the
 // owner's decision (2026-12-15): it prices the cart and places no order. A test
 // keeps every other billing path out.
-
-interface SavedContact {
-  id?: unknown;
-  name?: unknown;
-  formatted_address?: unknown;
-  verification_status?: unknown;
-  [field: string]: unknown;
-}
 
 interface ShippingOption {
   title?: unknown;
@@ -54,25 +46,12 @@ const EXTRA_CHARGES = [
   'colorado_fee',
 ] as const;
 
-const refuse = (message: string, hint: string): McpToolError => new McpToolError(`ink-mcp: ${message}`, { hint });
-
-const usd = (cents: unknown): number => Number(cents) / 100;
-
 const text = (value: unknown): string => String(value ?? '').trim();
 
 function arrival(option: ShippingOption | undefined): string | undefined {
   const [from, to] = [text(option?.min_arrival_date), text(option?.max_arrival_date)];
   if (!from) return undefined;
   return from === to ? from : `${from} to ${to}`;
-}
-
-async function findContacts(client: InkClient, ids: string[]): Promise<SavedContact[]> {
-  const book = await client.post<{ recipients?: SavedContact[] }>('/addressbook/read');
-  return ids.map((id) => {
-    const contact = book?.recipients?.find((r) => String(r.id) === id);
-    if (!contact) throw refuse(`no contact with id ${id}`, 'List contacts with ink_list_address_book to find the id.');
-    return contact;
-  });
 }
 
 /** The fields Ink changed, ignoring case and an added ZIP+4. */
@@ -111,7 +90,8 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
       const [item] = items;
       if (!item) throw refuse('the cart is empty', 'Put a card in it with ink_prepare_card.');
       if (items.length > 1) throw refuse('this prices one card at a time, and the cart has more', 'Take one out with ink_remove_from_cart.');
-      const contacts = await findContacts(client, contact_ids);
+      const book = await readAddressBook(client);
+      const contacts = contact_ids.map((id) => contactIn(book, id));
 
       const quote = await client.post<Quote>('/billing/cart/info', {
         subproduct_id: String(item.subproduct_id),
@@ -132,7 +112,10 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
         throw refuse('Ink did not confirm these recipients', 'Nothing was ordered. Try again, or try one contact at a time.');
       }
 
-      const unverified = contacts.filter((c) => c.verification_status !== 'verified').map((c) => c.name);
+      const unverified = contacts.filter((c) => c.verification_status !== 'verified');
+      const names = (abroad: boolean) =>
+        unverified.filter((c) => (c.is_international === true) === abroad).map((c) => c.name).join(', ');
+      const [here, abroad] = [names(false), names(true)];
       const extras = EXTRA_CHARGES.filter((k) => Number(price[k] ?? 0) !== 0);
       return jsonResponse({
         card: item.title,
@@ -145,7 +128,14 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
           arrives: confirmed.get(String(c.id))!.delivery_estimate ?? arrival(quote.shipping?.selected),
         })),
         ...(unverified.length > 0
-          ? { address_note: `Ink has not verified the address of ${unverified.join(', ')}. Check it with the user or with ink_verify_address.` }
+          ? {
+              address_note: [
+                here && `Ink has not verified the address of ${here}; ink_verify_address can check it.`,
+                abroad && `Ink cannot verify addresses outside the United States, so check this with the user: ${abroad}.`,
+              ]
+                .filter(Boolean)
+                .join(' '),
+            }
           : {}),
         price_usd: {
           cards: usd(price.subtotal),
@@ -196,7 +186,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
       if (!contact_id && !(typed.street1 && typed.city)) {
         throw refuse('an address check needs street1, city and ideally postalcode', 'Or pass contact_id to check a saved contact.');
       }
-      const [contact] = contact_id ? await findContacts(client, [contact_id]) : [];
+      const contact = contact_id ? contactIn(await readAddressBook(client), contact_id) : undefined;
       const given: Record<string, unknown> = contact ?? { ...typed, country: country ?? 'United States' };
       const reply = await client.post<{ address?: CheckedAddress }>('/address/dpv', {
         name: text(given.name),

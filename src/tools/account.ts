@@ -2,7 +2,6 @@ import { McpServer } from '@modelcontextprotocol/server';
 import {
   CONFIRM_FLOW_SENTENCE,
   CONFIRM_INJECTION_RULE,
-  McpToolError,
   confirmTokenParam,
   confirmWrite,
 } from '@chrischall/mcp-utils';
@@ -10,7 +9,8 @@ import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { annotateEventDate } from '../holidays.js';
 import { redactSensitiveDeep } from '../sanitize.js';
-import { familyMeta, jsonResponse, today, viewArg, viewResponse } from './_shared.js';
+import { contactIn, readAddressBook } from './address-book.js';
+import { familyMeta, jsonResponse, refuse, today, viewArg, viewResponse } from './_shared.js';
 
 // The account reads, plus ink_upsert_contact at the end (the other contact
 // writes are in contacts.ts). Every endpoint here was confirmed live against
@@ -140,10 +140,6 @@ function cardCompact(p: Product): Record<string, unknown> {
   };
 }
 
-function notFound(what: string, hint: string): McpToolError {
-  return new McpToolError(`ink-mcp: ${what}`, { hint });
-}
-
 // ---- tools --------------------------------------------------------------
 
 export function registerAccountTools(server: McpServer, client: InkClient): void {
@@ -191,12 +187,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['contacts', 'recipients', 'address book'] }),
     },
     async ({ view }) => {
-      const ab = (await client.post<{
-        count?: unknown;
-        return_address?: Record<string, unknown>;
-        relationships?: Relationship[];
-        recipients?: Recipient[];
-      }>('/addressbook/read')) ?? {};
+      const ab = await readAddressBook<Recipient>(client);
       if (view === 'full') return jsonResponse(ab);
       const todayStr = today();
       return viewResponse('compact', {
@@ -222,9 +213,8 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['contact', 'recipient'] }),
     },
     async ({ contact_id, view }) => {
-      const ab = (await client.post<{ relationships?: Relationship[]; recipients?: Recipient[] }>('/addressbook/read')) ?? {};
-      const r = (ab.recipients ?? []).find((x) => String(x.id) === contact_id);
-      if (!r) throw notFound(`no contact with id ${contact_id}`, 'List contacts with ink_list_address_book to find the id.');
+      const ab = await readAddressBook<Recipient>(client);
+      const r = contactIn(ab, contact_id);
       return view === 'full' ? jsonResponse(r) : viewResponse('compact', contactCompact(r, today(), ab.relationships));
     },
   );
@@ -241,7 +231,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['reminders', 'events', 'birthdays', 'anniversaries'] }),
     },
     async ({ view }) => {
-      const ab = (await client.post<{ recipients?: Recipient[] }>('/addressbook/read')) ?? {};
+      const ab = await readAddressBook<Recipient>(client);
       if (view === 'full') return jsonResponse(ab);
       const todayStr = today();
       const rows = (ab.recipients ?? []).flatMap((r) =>
@@ -310,7 +300,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
     async ({ order_id, view }) => {
       const data = (await client.post<{ orders?: Order[] }>('/order/list', { include_canceled: 1 })) ?? {};
       const o = (data.orders ?? []).find((x) => String(x.order_id) === order_id);
-      if (!o) throw notFound(`no order with id ${order_id}`, 'List orders with ink_list_orders to find the id.');
+      if (!o) throw refuse(`no order with id ${order_id}`, 'List orders with ink_list_orders to find the id.');
       return view === 'full' ? jsonResponse(o) : viewResponse('compact', orderCompact(o));
     },
   );
@@ -353,9 +343,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
           suggestions: (s.suggestions ?? []).map((x) => ({ phrase: x.phrase, category_id: x.category_id })),
         });
       }
-      throw new McpToolError('ink-mcp: ink_search_cards needs a category_id or a query.', {
-        hint: 'Pass category_id (from ink_list_categories) to list a category, or query to get suggestions.',
-      });
+      throw refuse('ink_search_cards needs a category_id or a query.', 'Pass category_id (from ink_list_categories) to list a category, or query to get suggestions.');
     },
   );
 
@@ -378,7 +366,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       const r = (await client.post<{ products?: Product[] }>('/product/list', { category_id })) ?? {};
       const p = (r.products ?? []).find((x) => String(x.id) === String(product_id));
       if (!p) {
-        throw notFound(
+        throw refuse(
           `no card ${product_id} in category ${category_id}`,
           'Confirm the category_id with ink_search_cards; a card lives under one category.',
         );
@@ -461,18 +449,9 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
       const isUpdate = typeof args.contact_id === 'string' && args.contact_id.length > 0;
       const missing = isUpdate ? [] : REQUIRED_TO_CREATE.filter((f) => !args[f]);
       if (missing.length > 0) {
-        throw new McpToolError(`ink-mcp: a new contact also needs ${missing.join(', ')}.`, {
-          hint: 'To change an existing contact instead, pass its contact_id from ink_list_address_book.',
-        });
+        throw refuse(`a new contact also needs ${missing.join(', ')}.`, 'To change an existing contact instead, pass its contact_id from ink_list_address_book.');
       }
-      let saved: Record<string, unknown> | undefined;
-      if (isUpdate) {
-        const ab = await client.post<{ recipients?: Recipient[] }>('/addressbook/read');
-        saved = ab?.recipients?.find((r) => String(r.id) === args.contact_id) as Record<string, unknown> | undefined;
-        if (!saved) {
-          throw notFound(`no contact with id ${args.contact_id}`, 'List contacts with ink_list_address_book to find the id.');
-        }
-      }
+      const saved = isUpdate ? contactIn(await readAddressBook(client), args.contact_id!) : undefined;
       const body = contactBody(args, saved);
       const path = isUpdate ? '/addressbook/update' : '/addressbook/create';
       const label = String(body.name ?? args.contact_id);

@@ -7,7 +7,8 @@ import { registerDeliveryTools } from '../src/tools/delivery.js';
 
 const ITEM = { item_id: 'i1', title: 'Breakdance Gpa', template_name: 'ink_premium_portrait', subproduct_id: 12857, price: 400 };
 const ADA = { id: '11', name: 'Ada Example', formatted_address: '1 Main St\nTown, NC 28200', verification_status: 'verified', street1: '1 Main St', city: 'Town', state: 'NC', postalcode: '28200-1234', country: 'UNITED STATES' };
-const BO = { id: '22', name: 'Bo Example', formatted_address: 'Gatan 1\n111 30 Stad\nSWEDEN', verification_status: 'manual' };
+const BO = { id: '22', name: 'Bo Example', formatted_address: 'Gatan 1\n111 30 Stad\nSWEDEN', verification_status: 'manual', is_international: true };
+const CY = { id: '33', name: 'Cy Example', formatted_address: 'PO Box 1', verification_status: 'manual', is_international: false };
 const PRICE = { subtotal: 800, tax: 62, shipping: 100, discount: 0, total: 962, fp_bucks_used_in_cents: 0 };
 const ONE = {
   recipients: [{ contact_id: 11 }],
@@ -34,7 +35,7 @@ async function open(o: { cart?: unknown; quote?: unknown; dpv?: unknown } = {}) 
     },
     async post(path: string, body: unknown) {
       calls.push({ path, body });
-      if (path === '/addressbook/read') return { recipients: [ADA, BO] };
+      if (path === '/addressbook/read') return { recipients: [ADA, BO, CY] };
       if (path === '/billing/cart/info') return o.quote;
       if (path === '/address/dpv') return o.dpv;
       throw new Error(`unexpected ${path}`);
@@ -76,9 +77,15 @@ describe('ink_quote_card', () => {
       ['Ada Example', 'verified', 'Dec 22-28'],
       ['Bo Example', 'manual', 'Dec 24-Jan 6'],
     ]);
-    expect(q.address_note).toMatch(/Bo Example/);
+    expect(q.address_note).toBe('Ink cannot verify addresses outside the United States, so check this with the user: Bo Example.');
     expect(q.price_usd).toEqual({ cards: 8, postage: 1, tax: 0.62, total: 9.62, discount: 0.5, envelopes: 0.25 });
     expect(q).not.toHaveProperty('shipping_options');
+  });
+
+  it('offers the address check only for a US address', async () => {
+    const { call } = await open({ quote: { ...TWO, recipients: [{ contact_id: 22 }, { contact_id: 33 }] } });
+    const { address_note } = (await call('ink_quote_card', { contact_ids: ['22', '33'] })).json();
+    expect(address_note).toMatch(/address of Cy Example; ink_verify_address can check it\. Ink cannot verify.*: Bo Example\.$/);
   });
 
   it('prices a card in a format this server cannot build', async () => {

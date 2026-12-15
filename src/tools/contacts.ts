@@ -2,13 +2,13 @@ import { McpServer } from '@modelcontextprotocol/server';
 import {
   CONFIRM_FLOW_SENTENCE,
   CONFIRM_INJECTION_RULE,
-  McpToolError,
   confirmTokenParam,
   confirmWrite,
 } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import { familyMeta, jsonResponse, viewResponse } from './_shared.js';
+import { contactIn, readAddressBook } from './address-book.js';
+import { familyMeta, jsonResponse, refuse, viewResponse } from './_shared.js';
 
 // Confirm-gated writes on a saved contact: delete it, and manage its occasions
 // and groups. Paths and bodies are the app's own (build 8214, captured
@@ -45,16 +45,8 @@ interface OccasionType extends Named {
   is_date_editable?: unknown;
 }
 
-function fail(message: string, hint: string): McpToolError {
-  return new McpToolError(`ink-mcp: ${message}`, { hint });
-}
-
-async function findContact(client: InkClient, id: string): Promise<Contact> {
-  const book = await client.post<{ recipients?: Contact[] }>('/addressbook/read');
-  const contact = book?.recipients?.find((r) => String(r.id) === id);
-  if (!contact) throw fail(`no contact with id ${id}`, 'List contacts with ink_list_address_book to find the id.');
-  return contact;
-}
+const findContact = async (client: InkClient, id: string): Promise<Contact> =>
+  contactIn(await readAddressBook<Contact>(client), id);
 
 const label = (c: Contact): string => String(c.name ?? `contact ${c.id}`);
 
@@ -67,7 +59,7 @@ function pick<T extends Named>(items: T[], wanted: string): T | undefined {
 function findOccasion(contact: Contact, id: string): SavedOccasion {
   const occasion = contact.events?.find((e) => String(e.id) === id);
   if (!occasion) {
-    throw fail(
+    throw refuse(
       `no occasion with id ${id} on ${label(contact)}`,
       'ink_get_contact lists a contact\'s occasions, each with its occasion_id.',
     );
@@ -100,7 +92,7 @@ export function registerContactTools(server: McpServer, client: InkClient): void
     async ({ contact_id, confirmToken }, ctx) => {
       const contact = await findContact(client, contact_id);
       if (contact.deletable === false) {
-        throw fail(`${label(contact)} cannot be deleted`, 'Ink marks this contact as not deletable.');
+        throw refuse(`${label(contact)} cannot be deleted`, 'Ink marks this contact as not deletable.');
       }
       const place = [contact.city, contact.state].filter(Boolean).join(', ');
       const { gate } = await send(ctx, {
@@ -141,26 +133,26 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       const contact = await findContact(client, contact_id);
       const saved = occasion_id ? findOccasion(contact, occasion_id) : undefined;
       if (saved && occasion) {
-        throw fail('cannot change what kind of occasion this is', 'Delete it with ink_delete_occasion and add the new one.');
+        throw refuse('cannot change what kind of occasion this is', 'Delete it with ink_delete_occasion and add the new one.');
       }
       if (saved && month === undefined && day === undefined) {
-        throw fail('nothing to change', 'Pass a new month, day or both.');
+        throw refuse('nothing to change', 'Pass a new month, day or both.');
       }
       const wanted = saved ? String(saved.event_type_id) : occasion;
-      if (!wanted) throw fail('a new entry needs an occasion', 'Pass occasion, e.g. "Birthday".');
+      if (!wanted) throw refuse('a new entry needs an occasion', 'Pass occasion, e.g. "Birthday".');
 
       const types = (await client.post<{ event_types?: OccasionType[] }>('/event_type/list'))?.event_types ?? [];
       const type = pick(types, wanted);
-      if (!type) throw fail(`no occasion type "${wanted}"`, `Ink's occasion types: ${names(types)}.`);
+      if (!type) throw refuse(`no occasion type "${wanted}"`, `Ink's occasion types: ${names(types)}.`);
 
       const fixed = type.is_date_editable === false;
       if (fixed && (month !== undefined || day !== undefined)) {
-        throw fail(`${type.name} has a fixed date`, 'Leave month and day out; Ink sets them.');
+        throw refuse(`${type.name} has a fixed date`, 'Leave month and day out; Ink sets them.');
       }
       const from = fixed ? type : saved;
       const date = { month: month ?? from?.month, day: day ?? from?.day };
       if (!date.month || !date.day) {
-        throw fail(`${type.name} needs a month and a day`, 'Pass both month and day.');
+        throw refuse(`${type.name} needs a month and a day`, 'Pass both month and day.');
       }
       const { gate, result } = await send(ctx, {
         tool: 'ink_upsert_occasion',
@@ -222,9 +214,9 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       const contact = await findContact(client, contact_id);
       const types = (await client.post<{ group_types?: Named[] }>('/group_type/list'))?.group_types ?? [];
       const type = pick(types, group);
-      if (!type) throw fail(`no group "${group}"`, `Ink's groups: ${names(types)}.`);
+      if (!type) throw refuse(`no group "${group}"`, `Ink's groups: ${names(types)}.`);
       if (contact.groups?.some((g) => g.name === type.name)) {
-        throw fail(`${label(contact)} is already in ${type.name}`, 'Nothing needs changing.');
+        throw refuse(`${label(contact)} is already in ${type.name}`, 'Nothing needs changing.');
       }
       const { gate } = await send(ctx, {
         tool: 'ink_add_contact_to_group',
@@ -253,7 +245,7 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       // only a name may select it.
       const member = contact.groups?.find((g) => String(g.name).toLowerCase() === group.trim().toLowerCase());
       if (!member) {
-        throw fail(`${label(contact)} is not in a group "${group}"`, 'ink_get_contact lists the groups a contact is in.');
+        throw refuse(`${label(contact)} is not in a group "${group}"`, 'ink_get_contact lists the groups a contact is in.');
       }
       const { gate } = await send(ctx, {
         tool: 'ink_remove_contact_from_group',

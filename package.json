@@ -25,7 +25,7 @@
     "mint.yaml"
   ],
   "scripts": {
-    "build": "tsc && npm run bundle",
+    "build": "tsc && npm run bundle && node -e \"fs.chmodSync('dist/index.js', 0o755)\"",
     "bundle": "mcp-utils-bundle --ws-no-native --no-zod-alias",
     "dev": "node --env-file=.env dist/index.js",
     "test": "npm run typecheck && vitest run",
