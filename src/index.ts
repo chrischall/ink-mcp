@@ -6,6 +6,7 @@ import { registerAuthTools } from './tools/auth.js';
 import { registerCatalogTools } from './tools/catalog.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerContactTools } from './tools/contacts.js';
+import { registerCardTools } from './tools/cards.js';
 import { VERSION } from './version.js';
 
 // runMcp builds the McpServer, applies the registrars (with `client` threaded
@@ -24,6 +25,7 @@ await runMcp({
     registerCatalogTools,
     registerAccountTools,
     registerContactTools,
+    registerCardTools,
   ],
   banner:
     '[ink-mcp] Unofficial Ink Cards connector, developed and maintained by AI (Claude Code). ' +

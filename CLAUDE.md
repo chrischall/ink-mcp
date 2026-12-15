@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-An MCP server for Ink Cards (Sincerely / PlanetArt), talking to the mobile app's API at `api-us.freeprintscards.com`. Read and prepare only: checkout, payment and fraud endpoints are never registered, so nothing can reach them. Keep it that way.
+An MCP server for Ink Cards (Sincerely / PlanetArt), talking to the mobile app's API at `api-us.freeprintscards.com`. Read and prepare only, up to a filled cart: checkout, payment and fraud endpoints are never registered, so nothing can reach them. Keep it that way.
 
 ## Commands
 
@@ -58,17 +58,20 @@ The compact view drops every `*_id` field that is not in `ALLOW_NAMES` (`src/san
 
 Still assumptions: what Ink answers for a locked account, and whether an expired session looks like one that never signed in (`is_authenticated: false`).
 
-### Making a card (the app's own traffic, 2026-12-15)
+### Making a card (`src/card-design.ts`, `src/tools/cards.ts`; live 2026-12-15)
 
-Nothing here is registered. Read it before adding a tool that prepares a card.
-
-- **The photo uploads before checkout**, when the app leaves the card type screen: `POST /photo` (multipart), then `POST /cart` with the returned `id` in `front_images_photo_ids`. Both write to the account.
-- **`POST /cart` carries `clear_cart: true`**, so it probably empties a cart the user already has. Later changes go through `PUT /cart` with the `item_id`.
-- **Recipients are `addressbook_ids`**, a string rather than an array. "Deliver it to me" sends only the user's own entry.
+- **The cart accepts anything.** `file_data` of `not json`, or none, is "added to the cart" at full price. So `ink_prepare_card` has Ink draw every side with `/design.uucd_preview` from the same string first, and stops if it cannot. Keep that order.
+- **`/design.uucd_preview` needs `design_id`** (from `ucd_config`) and `side`, which is the side's caption.
+- **`template` is checked**; an unknown name is a 500. Valid: `ink_premium_` and `ink_folded_` + `portrait`/`landscape`, and plain `ink_classic`.
+- **Ink cuts off a long message without saying so.** It shrinks the text through `auto_size_setting`, then drops what is left at the smallest size. `isCutOff` compares with a render that has no height limit.
+- **`POST /photo` returns the stored size but Ink prints by EXIF orientation**, so `uprightImageSize` reads the file itself.
+- **`POST /cart` sends `clear_cart: true`**, as the app does, so it replaces the cart. The cart belongs to the account, not the device. `DELETE /cart` with a signed `item_id` query removes an item (not registered).
+- **The app never shows the server cart**: no cart screen, and no cart request at launch with a card waiting. Its drafts are only on the device.
+- **`ucd_config` includes an `authToken`.** Never return that reply.
 - **`POST /billing/cart/info` prices the cart.** It is under `/billing`, so treat it as checkout unless the owner decides otherwise.
-- **Drafts exist only in the app.** Resuming or deleting one sends no draft request, so there is no draft endpoint to build on.
+- Recipients are `addressbook_ids`, a JSON array sent as a string. Not registered.
 
-Unknown, and needed before a card can be built: how `file_data` and `template` are made, and what `photo_hash` covers.
+Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: how the app fills front text fields, signatures, and color choices; whether a card that previews well also prints well, because nothing was ever ordered.
 
 ## Releases
 
