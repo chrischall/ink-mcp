@@ -1,0 +1,419 @@
+{
+ "result": "ok",
+ "success": true,
+ "message": "Happy holidays from our family to yours!",
+ "thread_key": "REDACTED",
+ "countries": [
+  {
+   "name": "Ada Lovelace",
+   "code": "US",
+   "timing": "Once shipped, cards arrive in 3-9 days",
+   "states": [
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AA",
+     "cities": [
+      "APO",
+      "FPO",
+      "DPO"
+     ]
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AE",
+     "cities": [
+      "APO",
+      "FPO",
+      "DPO"
+     ]
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AK",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AL",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AP",
+     "cities": [
+      "APO",
+      "FPO",
+      "DPO"
+     ]
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AR",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AS",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AZ",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "CA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "CO",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "CT",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "DC",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "DE",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "FL",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "FM",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "GA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "GU",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "HI",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "IA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "ID",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "IL",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "IN",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "KS",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "KY",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "LA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MD",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "ME",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MH",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MI",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MN",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MO",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MP",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MS",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MT",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NC",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "ND",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NE",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NH",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NJ",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NM",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NV",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NY",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "OH",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "OK",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "OR",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "PA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "PR",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "PW",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "RI",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "SC",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "SD",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "TN",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "TX",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "UT",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "VA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "VI",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "VT",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "WA",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "WI",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "WV",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "WY",
+     "cities": []
+    }
+   ],
+   "sort": 1
+  },
+  {
+   "name": "Ada Lovelace",
+   "code": "CA",
+   "timing": "Once shipped, cards arrive in 5-11 days",
+   "states": [
+    {
+     "name": "Ada Lovelace",
+     "shortname": "AB",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "BC",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "MB",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NB",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NL",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NS",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "ON",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "PE",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "QC",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "SK",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NT",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "NU",
+     "cities": []
+    },
+    {
+     "name": "Ada Lovelace",
+     "shortname": "YT",
+     "cities": []
+    }
+   ],
+   "sort": 2
+  },
+  {
+   "name": "Ada Lovelace",
+   "code": "AL",
+   "timing": "Once shipped, cards arrive in 7-17 days",
+   "states": [],
+   "sort": 3
+  }
+ ],
+ "gift_countries": []
+}

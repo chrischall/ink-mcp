@@ -78,18 +78,24 @@ Start with `ink_healthcheck` to confirm the credential and signer are working; w
 - `ink_list_categories` — the top-level catalog browse: each category with its filters and product count, plus the gift categories.
 - `ink_list_event_types` / `ink_list_group_types` — how cards are tagged and grouped.
 - `ink_get_app_settings`, `ink_list_apps`, `ink_list_countries` — app config and reference data.
+- `ink_search_cards` / `ink_get_card` — find card designs in a category (id, title, price, photo count), or get suggestions for a text query; then one card by id. Use these instead of `ink_list_categories` with `view: "full"`.
+- `ink_get_account` — profile, credit/rewards balances, address summary (never credentials).
+- `ink_list_address_book` / `ink_get_contact` — saved contacts with their group and occasions.
+- `ink_list_occasions` — upcoming occasions across the address book, each with a corrected next date, sorted.
+- `ink_list_orders` / `ink_get_order` — order status, recipient, estimated dates and the `can_cancel` window flag.
 
-These are all read-only. More read/prepare tools (products, templates, personalization) arrive once their parameters are captured.
+Those are all read-only. One write, confirm-gated: `ink_upsert_contact` creates a saved contact (needs name, street, city and postal code) or updates one, keeping every field you leave out (preview, then confirm). It is prepare-only — it never places or pays for an order — and posts to `/addressbook/create` / `/addressbook/update`, whose fields were captured from the Ink app, though no write has been made through this server yet; Ink verifies the address server-side and may suggest corrections, so check the result. Deleting a contact and saving occasions have captured endpoints and may follow; drafts and checkout stay excluded.
 
-Each catalog read takes `view`: the default `compact` drops image and media URLs, and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` leaves out keys, secrets, tokens and user IDs in both views.
+Each read takes `view`: the default `compact` drops image and media URLs (and, for the account reads, projects a summary), and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` and `ink_get_account` leave out keys, secrets, tokens and user IDs in both views.
 
 <!-- fleet:context-groups -->
 ## In context groups
 
-Ink Cards is a member of the **family** group (mcp-host context groups): 8 of 9 tools carry `_meta.mint`; `ink_healthcheck` carries none.
+Ink Cards is a member of the **family** group (mcp-host context groups): 17 of 18 tools carry `_meta.mint`; `ink_healthcheck` carries none.
 
 - Nothing here answers **what's new** or **what's due** or **what's on**.
 - Every other hinted tool, by intent:
   - **other:** `ink_begin`, `ink_login`
-  - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`
+  - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`, `ink_get_account`, `ink_list_address_book`, `ink_get_contact`, `ink_list_occasions`, `ink_list_orders`, `ink_get_order`, `ink_search_cards`, `ink_get_card`
+  - **change:** `ink_upsert_contact`
 <!-- /fleet:context-groups -->

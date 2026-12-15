@@ -45,7 +45,7 @@ A 200 is not success: Ink reports failures as `success: false`, or as a `result`
 - **The catalog reads need no sign-in.** `/countries` answers an invented uid, so a working read proves nothing about the session.
 - **A refused sign-in** is a 200 with `result: "error"`, `success: false` and "You entered an incorrect password. Please try again.", also for an email with no account.
 - **`/category/list` is about 750,000 characters**, hence `summarizeCategories`. The other reads are 1,000 to 27,000.
-- **`/appsettings` includes a debug secret, SDK keys and a list of staff user IDs.** `withoutSensitiveSettings` drops them by name in both views. Never pass that payload through raw, and never print or commit the values.
+- **`/appsettings` includes a debug secret, SDK keys and a list of staff user IDs.** `appSettingsResponse` (via `redactSensitiveDeep` in `src/sanitize.ts`) drops them by name in both views. Never pass that payload through raw, and never print or commit the values.
 
 Still assumptions: what Ink answers for a locked account, and whether an expired session looks like one that never signed in (`is_authenticated: false`).
 

@@ -208,9 +208,10 @@ export class InkClient {
 
   /**
    * Run one authenticated call. If Ink rejects a session that was RESTORED from
-   * disk, discard it, sign in once, and replay the call (every call here is a
-   * read). At most one replacement per process: the new session is not
-   * `restored`, so its own rejection is reported rather than looped on.
+   * disk, discard it, sign in once, and replay the call. That is safe for a
+   * write too: the first attempt was refused, so it changed nothing. At most one
+   * replacement per process: the new session is not `restored`, so its own
+   * rejection is reported rather than looped on.
    */
   private async withSession<T>(run: (cred: InkCredential) => Promise<T>): Promise<T> {
     const cred = await this.resolveCredential();

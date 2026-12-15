@@ -1,0 +1,371 @@
+{
+ "result": "ok",
+ "success": true,
+ "message": "Happy holidays from our family to yours!",
+ "thread_key": "REDACTED",
+ "category_id": 3,
+ "products": [
+  {
+   "id": "1613",
+   "name": "Ada Lovelace",
+   "portrait": "0",
+   "price_packs_popover_subtitle": "As low as $1.20 per card\nAdditional cost for return address printing",
+   "is_new": false,
+   "is_magic_crop": 0,
+   "inprogress": 0,
+   "front_preview_asset_url": "",
+   "deep_link_key": "",
+   "featured_banner": "",
+   "preview_url_default": "https://preview.example.com/card.png",
+   "thumb_url_default": "https://preview.example.com/card.png",
+   "preview_url": "https://preview.example.com/card.png",
+   "thumb_url": "https://preview.example.com/card.png",
+   "filters": {
+    "number_of_photos": 1,
+    "orientation": "landscape",
+    "color_option_map": [
+     {
+      "subproduct_option_id": 2086,
+      "color": "#FFFFFF",
+      "element_id": 0,
+      "element_type": "raster_element"
+     },
+     {
+      "subproduct_option_id": 2087,
+      "color": "#000000",
+      "element_id": 1,
+      "element_type": "raster_element"
+     }
+    ],
+    "tag_option_map": [
+     {
+      "subproduct_option_id": 2086,
+      "tags": [
+       "full photo",
+       "large type",
+       "slab serif",
+       "funny",
+       "humor",
+       "overlay",
+       "gradient",
+       "birthday"
+      ]
+     },
+     {
+      "subproduct_option_id": 2087,
+      "tags": [
+       "full photo",
+       "large type",
+       "slab serif",
+       "funny",
+       "humor",
+       "overlay",
+       "gradient",
+       "birthday"
+      ]
+     }
+    ],
+    "preview_option_map": [
+     {
+      "subproduct_option_id": 2086,
+      "preview_url": "https://preview.example.com/card.png"
+     },
+     {
+      "subproduct_option_id": 2087,
+      "preview_url": "https://preview.example.com/card.png"
+     }
+    ]
+   },
+   "preview_urls": [
+    {
+     "category_id": "3",
+     "preview_url": "https://preview.example.com/card.png",
+     "subproduct_option_id": 2086
+    }
+   ],
+   "related_category_ids": [
+    "3"
+   ],
+   "enable_giftcards": "1",
+   "enable_gifts": "1",
+   "lowest_credits": -1,
+   "lowest_price": -1,
+   "credits": 10,
+   "price": 400,
+   "price_premium_surcharge": 200,
+   "price_premium_surcharge_base": 200,
+   "price_show_banner": false,
+   "price_premium_folded_surcharge": 0,
+   "preview_assets": [],
+   "price_packs_per_unit_lowest": 120,
+   "price_packs_folded_per_unit_lowest": 160,
+   "default_message": "Happy Birthday to you!\r\n\r\nI hope your special da…",
+   "pa_design_id": 708070,
+   "default_subproduct_option_id": 2086,
+   "is_saved": false
+  },
+  {
+   "id": "1614",
+   "name": "Ada Lovelace",
+   "portrait": "0",
+   "price_packs_popover_subtitle": "As low as $1.20 per card\nAdditional cost for return address printing",
+   "is_new": false,
+   "is_magic_crop": 0,
+   "inprogress": 0,
+   "front_preview_asset_url": "",
+   "deep_link_key": "",
+   "featured_banner": "",
+   "preview_url_default": "https://preview.example.com/card.png",
+   "thumb_url_default": "https://preview.example.com/card.png",
+   "preview_url": "https://preview.example.com/card.png",
+   "thumb_url": "https://preview.example.com/card.png",
+   "filters": {
+    "number_of_photos": 1,
+    "orientation": "landscape",
+    "color_option_map": [
+     {
+      "subproduct_option_id": 3459,
+      "color": "#616161",
+      "element_id": 0,
+      "element_type": "raster_element"
+     }
+    ],
+    "tag_option_map": [
+     {
+      "subproduct_option_id": 3459,
+      "tags": [
+       "happy birthday to you",
+       "happy birthday",
+       "to you",
+       "chalkboard",
+       "ribbon",
+       "banner",
+       "hand lettered",
+       "sans-serif",
+       "serif"
+      ]
+     }
+    ],
+    "preview_option_map": [
+     {
+      "subproduct_option_id": 3459,
+      "preview_url": "https://preview.example.com/card.png"
+     }
+    ]
+   },
+   "preview_urls": [
+    {
+     "category_id": "3",
+     "preview_url": "https://preview.example.com/card.png",
+     "subproduct_option_id": 3459
+    }
+   ],
+   "related_category_ids": [
+    "3"
+   ],
+   "enable_giftcards": "1",
+   "enable_gifts": "1",
+   "lowest_credits": -1,
+   "lowest_price": -1,
+   "credits": 10,
+   "price": 400,
+   "price_premium_surcharge": 200,
+   "price_premium_surcharge_base": 200,
+   "price_show_banner": false,
+   "price_premium_folded_surcharge": 0,
+   "preview_assets": [],
+   "price_packs_per_unit_lowest": 120,
+   "price_packs_folded_per_unit_lowest": 160,
+   "default_message": "Happy Birthday to you!\r\n\r\nI hope your special da…",
+   "pa_design_id": 708861,
+   "default_subproduct_option_id": 3459,
+   "is_saved": false
+  },
+  {
+   "id": "1615",
+   "name": "Ada Lovelace",
+   "portrait": "0",
+   "price_packs_popover_subtitle": "As low as $1.20 per card\nAdditional cost for return address printing",
+   "is_new": false,
+   "is_magic_crop": 0,
+   "inprogress": 0,
+   "front_preview_asset_url": "",
+   "deep_link_key": "",
+   "featured_banner": "",
+   "preview_url_default": "https://preview.example.com/card.png",
+   "thumb_url_default": "https://preview.example.com/card.png",
+   "preview_url": "https://preview.example.com/card.png",
+   "thumb_url": "https://preview.example.com/card.png",
+   "filters": {
+    "number_of_photos": 6,
+    "orientation": "landscape",
+    "color_option_map": [
+     {
+      "subproduct_option_id": 5609,
+      "color": "#BF9C54",
+      "element_id": 0,
+      "element_type": "raster_element"
+     },
+     {
+      "subproduct_option_id": 5610,
+      "color": "#000000",
+      "element_id": 1,
+      "element_type": "raster_element"
+     },
+     {
+      "subproduct_option_id": 5611,
+      "color": "#FDA5BB",
+      "element_id": 2,
+      "element_type": "raster_element"
+     },
+     {
+      "subproduct_option_id": 5612,
+      "color": "#BF85C2",
+      "element_id": 3,
+      "element_type": "raster_element"
+     }
+    ],
+    "tag_option_map": [
+     {
+      "subproduct_option_id": 5609,
+      "tags": [
+       "pencil",
+       "frame",
+       "photo",
+       "grid",
+       "handwritten",
+       "hand writing",
+       "multi-photo",
+       "multiple",
+       "6",
+       "six",
+       "photos",
+       "gold",
+       "golden",
+       "faux foil",
+       "faux gold",
+       "shine",
+       "shiny",
+       "shimmer",
+       "glitter",
+       "glimmer"
+      ]
+     },
+     {
+      "subproduct_option_id": 5610,
+      "tags": [
+       "pencil",
+       "frame",
+       "photo",
+       "grid",
+       "handwritten",
+       "hand writing",
+       "multi-photo",
+       "multiple",
+       "6",
+       "six",
+       "photos"
+      ]
+     },
+     {
+      "subproduct_option_id": 5611,
+      "tags": [
+       "pencil",
+       "frame",
+       "photo",
+       "grid",
+       "handwritten",
+       "hand writing",
+       "multi-photo",
+       "multiple",
+       "6",
+       "six",
+       "photos",
+       "rose",
+       "gold",
+       "faux foil",
+       "shine",
+       "shiny",
+       "shimmer",
+       "glitter",
+       "glimmer"
+      ]
+     },
+     {
+      "subproduct_option_id": 5612,
+      "tags": [
+       "pencil",
+       "frame",
+       "photo",
+       "grid",
+       "handwritten",
+       "hand writing",
+       "multi-photo",
+       "multiple",
+       "6",
+       "six",
+       "photos",
+       "shine",
+       "shiny",
+       "shimmer",
+       "glitter",
+       "glimmer",
+       "lilac",
+       "lavender"
+      ]
+     }
+    ],
+    "preview_option_map": [
+     {
+      "subproduct_option_id": 5609,
+      "preview_url": "https://preview.example.com/card.png"
+     },
+     {
+      "subproduct_option_id": 5610,
+      "preview_url": "https://preview.example.com/card.png"
+     },
+     {
+      "subproduct_option_id": 5611,
+      "preview_url": "https://preview.example.com/card.png"
+     },
+     {
+      "subproduct_option_id": 5612,
+      "preview_url": "https://preview.example.com/card.png"
+     }
+    ]
+   },
+   "preview_urls": [
+    {
+     "category_id": "3",
+     "preview_url": "https://preview.example.com/card.png",
+     "subproduct_option_id": 5609
+    }
+   ],
+   "slot_border_json": {
+    "tolerance": 127,
+    "noDealSawtooth": true
+   },
+   "related_category_ids": [
+    "3"
+   ],
+   "enable_giftcards": "1",
+   "enable_gifts": "1",
+   "lowest_credits": -1,
+   "lowest_price": -1,
+   "credits": 10,
+   "price": 400,
+   "price_premium_surcharge": 200,
+   "price_premium_surcharge_base": 200,
+   "price_show_banner": false,
+   "price_premium_folded_surcharge": 0,
+   "preview_assets": [],
+   "price_packs_per_unit_lowest": 120,
+   "price_packs_folded_per_unit_lowest": 160,
+   "default_message": "Happy Birthday to you!\n\nI hope your special day …",
+   "pa_design_id": 708640,
+   "default_subproduct_option_id": 5609,
+   "is_saved": false
+  }
+ ],
+ "abtest": "A"
+}
