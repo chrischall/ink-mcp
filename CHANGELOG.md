@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/chrischall/ink-mcp/compare/v0.5.0...v0.6.0) (2026-12-15)
+
+
+### Features
+
+* choose a card's color and sign it ([#15](https://github.com/chrischall/ink-mcp/issues/15)) ([19cd7ee](https://github.com/chrischall/ink-mcp/commit/19cd7eeccfb4b630c455687706f421dcbb84b054))
+* fill the text fields on the front of a card ([#13](https://github.com/chrischall/ink-mcp/issues/13)) ([62953ac](https://github.com/chrischall/ink-mcp/commit/62953accac718ef389e961b051653daa1514b827))
+* preview card messages and put finished cards in the Ink cart ([#7](https://github.com/chrischall/ink-mcp/issues/7)) ([6ebfffb](https://github.com/chrischall/ink-mcp/commit/6ebfffbac257825de4624c94944106a1e87b51d9))
+* price a card, confirm its recipients, and verify addresses ([#10](https://github.com/chrischall/ink-mcp/issues/10)) ([6896a56](https://github.com/chrischall/ink-mcp/commit/6896a5682447e8b3766f4e38f8ab0868b0202773))
+* save a signature and sign cards with it ([#16](https://github.com/chrischall/ink-mcp/issues/16)) ([736b874](https://github.com/chrischall/ink-mcp/commit/736b87493ea4f3afcdb0b63d922ee8f575bae877))
+* show the Ink cart and remove a card from it ([#9](https://github.com/chrischall/ink-mcp/issues/9)) ([01274c5](https://github.com/chrischall/ink-mcp/commit/01274c5d976ba0cd167ecd2cb182695ab0dbc816))
+
+
+### Bug Fixes
+
+* pass the photo folder setting to the plugin and start from a local build ([#12](https://github.com/chrischall/ink-mcp/issues/12)) ([d2b9958](https://github.com/chrischall/ink-mcp/commit/d2b99584377501dbccf777de1a134c3f10884fa8))
+
 ## [0.5.0](https://github.com/chrischall/ink-mcp/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
