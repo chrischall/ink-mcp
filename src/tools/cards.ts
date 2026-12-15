@@ -11,6 +11,7 @@ import type { InkClient } from '../client.js';
 import {
   FORMATS,
   buildFileData,
+  frontTexts,
   placeMessage,
   uprightImageSize,
   type Design,
@@ -41,6 +42,11 @@ const cardInput = {
     .trim()
     .min(1)
     .describe('The message to print, exactly as it should read. Line breaks are kept. ink_list_message_ideas has suggestions.'),
+  front_text: z
+    .array(z.string().trim().refine((t) => !/[\r\n]|\\n/.test(t), 'Ink prints one line per field, so leave out line breaks'))
+    .max(20)
+    .optional()
+    .describe('Text for the front, on cards with front_text_fields: one for each field, in that order, each on one line. "" leaves a field empty.'),
 };
 
 const photoInput = z.object({
@@ -51,7 +57,7 @@ const photoInput = z.object({
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function registerCardTools(server: McpServer, client: InkClient): void {
-  const { loadDesign, renderMessage, drawSide, drawAllSides } = cardDrawing(client);
+  const { loadDesign, renderMessage, fillFront, drawSide, drawAllSides } = cardDrawing(client);
 
   async function loadCard(categoryId: string, productId: string, format: Format): Promise<{ card: Card; design: Design }> {
     const list = await client.post<{ products?: Array<{ id?: unknown; name?: unknown }> }>('/product/list', {
@@ -69,12 +75,8 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     format,
     photo_slots: design.photoSlots,
     ...(design.hasInsidePhoto ? { inside_photo: 'optional' } : {}),
-    ...(design.blankFrontText.length > 0
-      ? {
-          front_text_left_blank: design.blankFrontText,
-          front_text_note: 'This card has text fields on the front that this server cannot fill; they print empty.',
-        }
-      : {}),
+    ...(design.frontText.length > 0 ? { front_text_fields: design.frontText, front_text: frontTexts(design) } : {}),
+    ...(frontTexts(design).includes('') ? { front_text_note: 'The empty front text fields print blank. Fill them with front_text.' } : {}),
   });
 
   server.registerTool(
@@ -82,23 +84,32 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     {
       description:
         "Show how a message will look on an Ink card, as Ink itself renders it: a picture of the message side in the card's " +
-        'font, the size Ink shrank it to, and whether it all fits. Also lists the photo slots to fill. Changes nothing ' +
-        'in the account. Use it to settle the wording before ink_prepare_card.',
+        'font, the size Ink shrank it to, and whether it all fits. Also lists the photo slots and front text fields to ' +
+        'fill, and with front_text returns a picture of the front too. Changes nothing in the account. Use it to settle the wording before ink_prepare_card.',
       inputSchema: z.object(cardInput),
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: familyMeta('lookup', { aliases: ['preview card', 'card message', 'does my message fit'] }),
     },
-    async ({ category_id, product_id, format, message }) => {
-      const { card, design } = await loadCard(String(category_id), String(product_id), format);
+    async ({ category_id, product_id, format, message, front_text }) => {
+      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format);
+      const design = front_text ? await fillFront(card.id, empty, front_text) : empty;
       const { render, fits } = await renderMessage(design, message);
       const info = { ...describe(card, design, format), fits, font_size: Number(render.size) };
       if (!fits) {
         return jsonResponse({ ...info, note: 'Too long even at the smallest size: Ink would cut off the end. Shorten it.' });
       }
       const placed = placeMessage(design, message, render);
-      const picture = await drawSide(card.id, design, buildFileData(placed, [], undefined), design.messageSide.caption);
-      const result = jsonResponse(info);
-      return { ...result, content: [...result.content, picture] };
+      const fileData = buildFileData(placed, [], undefined);
+      const captions = [...(front_text ? ['Front'] : []), design.messageSide.caption];
+      const pictures = [];
+      for (const caption of captions) pictures.push(await drawSide(card.id, design, fileData, caption));
+      const result = jsonResponse({
+        ...info,
+        ...(front_text && design.photoSlots.length > 0
+          ? { front_picture: 'Drawn without the photos, so light text over a photo may not show here.' }
+          : {}),
+      });
+      return { ...result, content: [...result.content, ...pictures] };
     },
   );
 
@@ -106,7 +117,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     'ink_prepare_card',
     {
       description:
-        'Put a finished card (design, message and photos) in the Ink Cards cart. It stops there: it does not choose ' +
+        'Put a finished card (design, message, front text and photos) in the Ink Cards cart. It stops there: it does not choose ' +
         'recipients, order or pay, and nothing in this server can. It replaces whatever is in the cart. ' +
         'Photos are uploaded to Ink only after confirmation. Returns a picture of every side. ' +
         'The Ink app does not show this cart (ink_get_cart does), so tell the user they cannot check out from there. ' +
@@ -125,21 +136,22 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
       _meta: familyMeta('change', { aliases: ['make a card', 'add card to cart', 'create card'] }),
     },
-    async ({ category_id, product_id, format, message, photos, inside_photo, confirmToken }, ctx) => {
-      const { card, design } = await loadCard(String(category_id), String(product_id), format);
-      if (photos.length !== design.photoSlots.length) {
+    async ({ category_id, product_id, format, message, front_text, photos, inside_photo, confirmToken }, ctx) => {
+      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format);
+      if (photos.length !== empty.photoSlots.length) {
         throw refuse(
-          `this card needs ${plural(design.photoSlots.length, 'photo')} on the front, and got ${photos.length}`,
+          `this card needs ${plural(empty.photoSlots.length, 'photo')} on the front, and got ${photos.length}`,
           'Pass one photo per slot, in order.',
         );
       }
-      if (inside_photo && !design.hasInsidePhoto) {
+      if (inside_photo && !empty.hasInsidePhoto) {
         throw refuse(`a ${format} card has no inside photo`, 'Leave inside_photo out, or use format "folded".');
       }
       const refs = inside_photo ? [...photos, inside_photo] : photos;
       const files = await Promise.all(refs.map(readPhoto));
       const sizes = files.map((f) => uprightImageSize(f.bytes));
 
+      const design = front_text ? await fillFront(card.id, empty, front_text) : empty;
       const { render, fits } = await renderMessage(design, message);
       if (!fits) {
         throw refuse('the message is too long for this card, and Ink would cut off the end', 'Shorten it; ink_preview_message shows what fits.');
@@ -162,6 +174,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
             card: card.name,
             format,
             message,
+            front_text: frontTexts(design),
             photos: files.map((f) => ({ file: f.fileName, size_bytes: f.sizeBytes, sha256: f.sha256 })),
             replaces: replaced.map((i) => ({ item_id: i.item_id, title: i.title })),
           },
@@ -210,7 +223,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         inner_images_photo_ids: [inside?.id ?? null],
         inner_image_message_photo_ids: [],
         inner_messages: [],
-        front_messages: [],
+        front_messages: frontTexts(design),
         layer_colors: [],
       });
 

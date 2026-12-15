@@ -1,7 +1,10 @@
 // Asking Ink to draw: a card's design, its message, and each side as a picture.
 import type { InkClient } from '../client.js';
 import {
+  buildFileData,
+  frontTextProbes,
   isCutOff,
+  placeFrontText,
   readDesign,
   textRenderBody,
   type Design,
@@ -43,11 +46,37 @@ export function cardDrawing(client: InkClient) {
     return { type: 'image' as const, data: (await client.downloadImage(reply.preview_url)).toString('base64'), mimeType: 'image/png' };
   }
 
+  /** Fill the front text fields, and refuse any text that Ink would cut off. */
+  async function fillFront(cardId: string, design: Design, texts: string[]): Promise<Design> {
+    if (texts.length !== design.frontText.length) {
+      throw refuse(
+        `this card has ${design.frontText.length} front text fields, and got ${texts.length}`,
+        design.frontText.length > 0
+          ? `Pass one text per field, in this order ("" leaves one empty): ${design.frontText.join('; ')}.`
+          : 'Leave front_text out.',
+      );
+    }
+    const filled = placeFrontText(design, texts);
+    const cutOff = async (fields: number[]): Promise<boolean> => {
+      const [shown, whole] = await Promise.all(
+        frontTextProbes(filled, fields).map((d) => drawSide(cardId, d, buildFileData(d, [], undefined), 'Front')),
+      );
+      return shown!.data !== whole!.data;
+    };
+    const used = [...texts.keys()].filter((i) => texts[i] !== '');
+    if (used.length > 0 && (await cutOff(used))) {
+      const long = [];
+      for (const i of used) if (await cutOff([i])) long.push(`"${texts[i]}" (${design.frontText[i]})`);
+      throw refuse(`too long for one line on the front, and Ink would cut off the end: ${long.join('; ')}`, 'Shorten it.');
+    }
+    return filled;
+  }
+
   async function drawAllSides(cardId: string, design: Design, fileData: string) {
     const pictures = [];
     for (const side of design.sides) pictures.push(await drawSide(cardId, design, fileData, side.caption));
     return pictures;
   }
 
-  return { loadDesign, renderMessage, drawSide, drawAllSides };
+  return { loadDesign, renderMessage, fillFront, drawSide, drawAllSides };
 }

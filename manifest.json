@@ -282,11 +282,11 @@
     },
     {
       "name": "ink_preview_message",
-      "description": "See how a message will look on a card, as Ink renders it, whether it fits, and which photos the card needs (read-only)"
+      "description": "See how a message will look on a card, as Ink renders it, whether it fits, and which photos and front text the card needs (read-only)"
     },
     {
       "name": "ink_prepare_card",
-      "description": "Put a finished card (design, message, photos) in the Ink cart (confirm-gated; never orders or pays)"
+      "description": "Put a finished card (design, message, front text, photos) in the Ink cart (confirm-gated; never orders or pays)"
     },
     {
       "name": "ink_get_cart",
