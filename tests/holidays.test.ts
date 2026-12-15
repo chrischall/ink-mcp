@@ -85,16 +85,31 @@ describe('next-occurrence helpers', () => {
     expect(nextMonthDayIso(12, 25, '2026-12-14')).toBe('2026-12-25');
     expect(nextMonthDayIso(1, 1, '2026-12-14')).toBe('2027-01-01');
   });
+  it('puts February 29 on the 28th in a year without one', () => {
+    expect(nextMonthDayIso(2, 29, '2026-12-14')).toBe('2027-02-28');
+    expect(nextMonthDayIso(2, 29, '2027-02-28')).toBe('2027-02-28');
+    expect(nextMonthDayIso(2, 29, '2027-03-01')).toBe('2028-02-29');
+  });
 });
 
 describe('annotateEventDate', () => {
   it("flags Ink's stale 2027-everywhere dates as suspect", () => {
-    // Easter: Ink says 3/28 (its 2027 value); 2026 is 4/5 → suspect.
-    expect(annotateEventDate('Easter', 3, 28, '2026-12-14')).toEqual({
-      next_date: '2027-03-28',
+    // Easter: Ink says 3/28 (its 2027 value); the next one is 2026-04-05.
+    expect(annotateEventDate('Easter', 3, 28, '2026-02-01')).toEqual({
+      next_date: '2026-04-05',
       date_source: 'computed',
       ink_date_suspect: true,
     });
+  });
+  it("does not flag Ink's date when it is right for the next occurrence", () => {
+    expect(annotateEventDate('Easter', 3, 28, '2026-12-14')).toEqual({
+      next_date: '2027-03-28',
+      date_source: 'computed',
+      ink_date_suspect: false,
+    });
+  });
+  it('does not take another word for a holiday', () => {
+    expect(annotateEventDate('Eastern Orthodox Christmas', 1, 7, '2026-12-14')).toEqual({ next_date: '2027-01-07', date_source: 'ink' });
   });
   it('does not flag a fixed holiday Ink gets right', () => {
     // Christmas is not a computed key; falls back to Ink's own 12/25.

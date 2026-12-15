@@ -128,6 +128,26 @@ describe('ink_verify_address', () => {
     expect(calls[0]!.body).toMatchObject({ ...TYPED, country: 'United States' });
   });
 
+  it('reports a corrected city, but not an added ZIP+4', async () => {
+    const { call } = await open({ dpv: { address: FOUND } });
+    const r = (await call('ink_verify_address', { ...TYPED, city: 'Chicgo', postalcode: '60606' })).json();
+    expect(r.corrected).toEqual({ city: { from: 'Chicgo', to: 'Chicago' } });
+  });
+
+  it('says when Ink supplied a missing postal code', async () => {
+    const { call } = await open({ dpv: { address: FOUND } });
+    const { postalcode: _omitted, ...typed } = TYPED;
+    expect((await call('ink_verify_address', typed)).json().corrected).toEqual({ postalcode: { from: '', to: '60606-6311' } });
+  });
+
+  it('reports no correction for an address without a postal code', async () => {
+    const abroad = { street1: '1 Nathan Rd', city: 'Kowloon', country: 'Hong Kong' };
+    const { call } = await open({ dpv: { address: { ...abroad, postalcode: '', verification_status: 'dpv', verification_status_extra: 'unconfirm' } } });
+    const r = (await call('ink_verify_address', abroad)).json();
+    expect(r).toMatchObject({ status: 'not_confirmed' });
+    expect(r).not.toHaveProperty('corrected');
+  });
+
   it('checks a saved contact, changing nothing', async () => {
     const { call, calls } = await open({ dpv: { address: { ...FOUND, street1: '1 Main St', city: 'Town', state: 'NC', postalcode: '28200-1234', analysis: { vacant: 'Y' } } } });
     const r = (await call('ink_verify_address', { contact_id: '11' })).json();

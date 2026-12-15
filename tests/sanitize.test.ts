@@ -127,6 +127,10 @@ describe('sanitizeDeep', () => {
 });
 
 describe('redactSensitiveDeep (full app-settings view)', () => {
+  it('drops the account code', () => {
+    expect(redactSensitiveDeep({ user_unique_code: 'x', profile: { unique_code: 'x', name: 'A' } })).toEqual({ profile: { name: 'A' } });
+  });
+
   it('drops secrets but keeps media URLs', () => {
     const data = {
       logo_url: 'https://cdn.example.com/logo.png',

@@ -35,6 +35,7 @@ import {
   getSignerKeys,
   getRequestTimeoutMs,
   hasCredential,
+  withRequestParams,
   noCredentialError,
   isDebugLog,
 } from './config.js';
@@ -170,6 +171,9 @@ export class InkClient {
   // A corrected pair is a different key and goes through. Only a refusal
   // (LoginRejectedError) is remembered; anything else stays retryable.
   private readonly refused = new Map<string, LoginRejectedError>();
+  // Sign-ins in progress, by the same key: overlapping ones share one request, so
+  // a wrong password is not sent again before its refusal is known.
+  private readonly signingIn = new Map<string, Promise<MintedPrincipal>>();
 
   private getSigner(): Signer {
     return (this.signer ??= buildSigner());
@@ -202,7 +206,7 @@ export class InkClient {
     this.cache = createSessionCache(login.email);
     const cached = this.restoredRejected ? null : this.cache?.load();
     if (cached) {
-      return (this.restored = this.cred = { uid: cached.uid, deviceId: cached.device_id });
+      return (this.restored = this.cred = withRequestParams({ uid: cached.uid, deviceId: cached.device_id }));
     }
     const minted = await this.login(login.email, login.password);
     try {
@@ -210,7 +214,7 @@ export class InkClient {
     } catch (err) {
       reportCacheWriteFailure(err);
     }
-    return (this.cred = { uid: minted.uid, deviceId: minted.device_id });
+    return (this.cred = withRequestParams({ uid: minted.uid, deviceId: minted.device_id }));
   }
 
   /**
@@ -360,6 +364,15 @@ export class InkClient {
     const refusedBefore = this.refused.get(pairKey);
     if (refusedBefore) throw refusedBefore;
 
+    let signIn = this.signingIn.get(pairKey);
+    if (!signIn) {
+      signIn = this.mint(email, password, pairKey).finally(() => this.signingIn.delete(pairKey));
+      this.signingIn.set(pairKey, signIn);
+    }
+    return signIn;
+  }
+
+  private async mint(email: string, password: string, pairKey: string): Promise<MintedPrincipal> {
     const deviceId = randomUUID().toUpperCase();
     // Secrets to scrub from any debug log of the login requests — the password
     // and email above all, plus the ids that make up the minted session.
@@ -373,7 +386,7 @@ export class InkClient {
       app: APP,
       appversion: APP_VERSION,
       platform: LOGIN_PLATFORM,
-      osversion: DEFAULT_OSVERSION,
+      osversion: withRequestParams({ uid: '', deviceId }).osversion ?? DEFAULT_OSVERSION,
       is_app: LOGIN_IS_APP,
       device_id: deviceId,
       uid: '',
@@ -469,6 +482,7 @@ export class InkClient {
         method,
         headers,
         signal,
+        redirect: 'manual', // a 3xx is an error: following it would send the body and credentials on
         ...(payload !== undefined ? { body: payload } : {}),
       });
       const text = await response.text();

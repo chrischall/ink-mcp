@@ -17,6 +17,9 @@ const WEEKDAY_PREFIX = /^(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\s*,?\s*/i;
 const MONTH_WORD = /([A-Za-z]{3,9})/;
 const DAY_NUMBER = /(\d{1,2})(?:st|nd|rd|th)?/i;
 
+// How long before a holiday Ink may already list it: it sells Valentine's cards in December.
+const LEAD_DAYS = 90;
+
 interface Part {
   month?: number;
   day: number;
@@ -48,17 +51,19 @@ export interface SubtitleDate {
 
 /**
  * Parse a category subtitle into its end date and whether it has passed, or
- * null when the subtitle is not a date. `todayIso` must be yyyy-mm-dd; a
- * subtitle without a year is read in today's year (so a holiday earlier this
- * year reads as past).
+ * null when the subtitle is not a date. `todayIso` must be yyyy-mm-dd.
+ *
+ * A subtitle without a year means this year, so a holiday earlier this year
+ * reads as past, unless next year's is less than LEAD_DAYS away: in December,
+ * "January 1" is the coming one. A range that crosses New Year ends in the next one.
  */
 export function parseSubtitleDate(subtitle: string, todayIso: string): SubtitleDate | null {
   let text = subtitle.trim();
   if (!text) return null;
   text = text.replace(WEEKDAY_PREFIX, '');
 
-  // A trailing 4-digit year, if present, overrides today's year.
-  let year = Number(todayIso.slice(0, 4));
+  // A trailing 4-digit year, if present, is the year the window ends in.
+  let year: number | undefined;
   const yearMatch = text.match(/,?\s*(\d{4})\s*$/);
   if (yearMatch) {
     year = Number(yearMatch[1]);
@@ -71,8 +76,13 @@ export function parseSubtitleDate(subtitle: string, todayIso: string): SubtitleD
   const endRaw = sides.length > 1 ? parsePart(sides[sides.length - 1]!) : start;
   if (!endRaw) return null;
   const endMonth = endRaw.month ?? start.month; // "December 4-12" → end inherits December
-  const endDay = endRaw.day;
+  const endsIn = (y: number) => `${y}-${String(endMonth).padStart(2, '0')}-${String(endRaw.day).padStart(2, '0')}`;
 
-  const ends = `${year}-${String(endMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+  if (year === undefined) {
+    year = Number(todayIso.slice(0, 4));
+    const daysToNext = (Date.parse(endsIn(year + 1)) - Date.parse(todayIso)) / 86_400_000;
+    if (endsIn(year) < todayIso && (endMonth < start.month || daysToNext <= LEAD_DAYS)) year += 1;
+  }
+  const ends = endsIn(year);
   return { ends, past: ends < todayIso };
 }

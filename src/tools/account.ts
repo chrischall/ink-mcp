@@ -291,15 +291,22 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'One Ink Cards order by id (from ink_list_orders): status, recipient, estimated dates, per-item ' +
         'print statuses, and whether it is still inside the cancellation window (can_cancel). Read-only.',
       inputSchema: z.object({
-        order_id: z.string().min(1).describe('The order id from ink_list_orders.'),
+        order_id: z.union([z.string().min(1), z.number()]).describe('The order id from ink_list_orders.'),
         view: viewArg(),
       }),
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['order', 'tracking'] }),
     },
     async ({ order_id, view }) => {
-      const data = (await client.post<{ orders?: Order[] }>('/order/list', { include_canceled: 1 })) ?? {};
-      const o = (data.orders ?? []).find((x) => String(x.order_id) === order_id);
+      let o: Order | undefined;
+      for (let page = 1, pages = 1; !o && page <= pages; page++) {
+        const data = await client.post<{ orders?: Order[]; page_count?: unknown }>('/order/list', {
+          include_canceled: 1,
+          ...(page > 1 ? { page } : {}),
+        });
+        o = data?.orders?.find((x) => String(x.order_id) === String(order_id));
+        pages = Number(data?.page_count ?? 1);
+      }
       if (!o) throw refuse(`no order with id ${order_id}`, 'List orders with ink_list_orders to find the id.');
       return view === 'full' ? jsonResponse(o) : viewResponse('compact', orderCompact(o));
     },

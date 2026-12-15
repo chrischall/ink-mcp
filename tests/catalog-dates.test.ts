@@ -28,7 +28,7 @@ describe('ink_list_event_types date annotation', () => {
     ],
   };
 
-  it('computes the next date and flags Ink as suspect in compact', async () => {
+  it('computes the next date and checks the one from Ink against it in compact', async () => {
     const out = (await run(payload, 'ink_list_event_types')) as {
       event_types: Array<Record<string, unknown>>;
     };
@@ -39,7 +39,7 @@ describe('ink_list_event_types date annotation', () => {
       day: 28,
       next_date: '2027-03-28',
       date_source: 'computed',
-      ink_date_suspect: true,
+      ink_date_suspect: false,
     });
     // media URL stripped by the compact sanitizer
     expect(easter.icon_url).toBeUndefined();

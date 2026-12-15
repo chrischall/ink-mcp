@@ -14,7 +14,7 @@ describe('parseSubtitleDate', () => {
   });
 
   it('parses a single date', () => {
-    expect(parseSubtitleDate('January 1', TODAY)).toEqual({ ends: '2026-01-01', past: true });
+    expect(parseSubtitleDate('January 1', '2026-02-01')).toEqual({ ends: '2026-01-01', past: true });
     expect(parseSubtitleDate('July 4', TODAY)).toEqual({ ends: '2026-07-04', past: true });
   });
 
@@ -31,6 +31,19 @@ describe('parseSubtitleDate', () => {
   it('reports a still-current window as not past', () => {
     expect(parseSubtitleDate('December 4-12', '2026-12-10')).toEqual({ ends: '2026-12-12', past: false });
     expect(parseSubtitleDate('December 25', '2026-12-14')).toEqual({ ends: '2026-12-25', past: false });
+  });
+
+  it('reads a date without a year as next year when that is close', () => {
+    expect(parseSubtitleDate('January 1', TODAY)).toEqual({ ends: '2027-01-01', past: false });
+    expect(parseSubtitleDate('February 14', TODAY)).toEqual({ ends: '2027-02-14', past: false });
+    expect(parseSubtitleDate('January 1, 2026', TODAY)).toEqual({ ends: '2026-01-01', past: true });
+  });
+
+  it('ends a range that crosses New Year in the following year', () => {
+    expect(parseSubtitleDate('December 26 - January 1', TODAY)).toEqual({ ends: '2027-01-01', past: false });
+    expect(parseSubtitleDate('December 26 - January 1', '2026-06-01')).toEqual({ ends: '2027-01-01', past: false });
+    expect(parseSubtitleDate('December 26 - January 1', '2027-01-01')).toEqual({ ends: '2027-01-01', past: false });
+    expect(parseSubtitleDate('December 26 - January 1, 2026', TODAY)).toEqual({ ends: '2026-01-01', past: true });
   });
 
   it('returns null for an empty or non-date subtitle', () => {

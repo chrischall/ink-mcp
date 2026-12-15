@@ -86,7 +86,7 @@
     "ink_session_key": {
       "type": "string",
       "title": "Ink Cards session_key (optional)",
-      "description": "Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only when set.",
+      "description": "Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only with a stored uid.",
       "required": false,
       "sensitive": true
     },
@@ -214,11 +214,11 @@
     },
     {
       "name": "ink_list_event_types",
-      "description": "List event types (birthday, holiday, …) used to tag cards"
+      "description": "List the occasion types a contact can have (Birthday, Christmas, …)"
     },
     {
       "name": "ink_list_group_types",
-      "description": "List group types used to organize card products"
+      "description": "List the groups a contact can be in (Family, Friends, …)"
     },
     {
       "name": "ink_get_account",

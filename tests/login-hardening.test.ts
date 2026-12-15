@@ -134,6 +134,16 @@ describe('lockout protection covers every route to /user/login', () => {
     await expect(client.login('me@example.com', 'right')).resolves.toMatchObject({ uid: 'UID-2' });
   });
 
+  it('sends a wrong password once when sign-ins overlap, from any route', async () => {
+    stub({ login: () => refuse('no') });
+    const client = new InkClient();
+    const tries = [client.login('me@example.com', 'hunter2'), client.login('ME@example.com ', 'hunter2'), client.post('/countries')];
+    for (const t of await Promise.allSettled(tries)) {
+      expect(t).toMatchObject({ status: 'rejected', reason: expect.any(LoginRejectedError) });
+    }
+    expect(count('/user/login')).toBe(1);
+  });
+
   it('a rejection from the env route also blocks the tool route', async () => {
     stub({ login: () => refuse() });
     const client = new InkClient();
@@ -164,6 +174,37 @@ describe('transport failures are actionable', () => {
     const err = await failure(new InkClient().post('/countries'));
     expect(err).toBeInstanceOf(McpToolError);
     expect(err.message).toMatch(/api-us\.freeprintscards\.com.*ENOTFOUND/);
+  });
+});
+
+describe('redirects', () => {
+  it('are refused, so the sign-in details never reach another address', async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      inits.push(init);
+      return new Response('', { status: 307, headers: { location: 'https://elsewhere.example/' } });
+    });
+    expect(await failure(new InkClient().post('/countries'))).toMatchObject({ status: 307 });
+    expect(inits).toHaveLength(1);
+    expect(inits[0]!.redirect).toBe('manual');
+  });
+});
+
+describe('optional settings with an email + password sign-in', () => {
+  it('go with every request, from the sign-in on, and after a restart', async () => {
+    Object.assign(process.env, {
+      INK_OSVERSION: 'iOS 1', INK_DEVICE_TYPE: 'iPhone', INK_UX_KEY: 'ux', INK_AMP_DEVICE_ID: 'amp', INK_SPECIAL_CODES: 'sc',
+      INK_SESSION_KEY: 'from-another-session',
+    });
+    stub();
+    await new InkClient().post('/countries');
+    await new InkClient().post('/countries');
+    expect(count('/user/login')).toBe(1);
+    expect(calls.map((c) => c.body.osversion)).toEqual(Array(4).fill('iOS 1'));
+    for (const { body } of calls.filter((c) => c.path === '/countries')) {
+      expect(body).toMatchObject({ type: 'iPhone', ux_key: 'ux', amp_device_id: 'amp', special_codes: 'sc' });
+      expect(body).not.toHaveProperty('session_key');
+    }
   });
 });
 

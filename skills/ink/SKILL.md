@@ -51,7 +51,7 @@ Anywhere else, add it to `.mcp.json` in your project (or `~/.claude.json`):
 | `INK_EMAIL` | no | Email to onboard with. Used with the password to mint a uid + device_id, which is kept for later runs. Set both, or instead set a minted uid + device_id directly. |
 | `INK_PASSWORD` | no | Password to onboard with. Used only to mint a device session; this server never writes it to disk. Set together with the email. |
 | `INK_UID` | no | A previously-minted account/device uid. Set together with device_id to skip the email/password mint. A live credential. |
-| `INK_SESSION_KEY` | no | Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only when set. |
+| `INK_SESSION_KEY` | no | Optional captured legacy session_key (shape <ver>:<id>:<ts>:<40-hex>). Not required — the signer authenticates with the uid alone — and sent only with a stored uid. |
 | `INK_DEVICE_ID` | no | A previously-minted device_id (a UUID), paired with the uid. Set together with uid to skip the email/password mint. |
 | `INK_PRINCIPAL` | no | Hosted capture: the minted {uid, device_id} principal JSON (set by the host after onboarding; local installs use ink_uid + ink_device_id instead). |
 | `INK_SIGN_KEY` | yes | The `sign` request-signing key for Ink Cards build 8214. Required; not included with this server. |
@@ -77,7 +77,7 @@ Every request is signed with two keys, `INK_SIGN_KEY` and `INK_SIGNV2_KEY`. Both
 Start with `ink_healthcheck` to confirm the credential and signer are working; when it fails, follow its `hint`. Then:
 
 - `ink_list_categories` — the top-level catalog browse: each category with its filters and product count, plus the gift categories.
-- `ink_list_event_types` / `ink_list_group_types` — how cards are tagged and grouped.
+- `ink_list_event_types` / `ink_list_group_types` — the occasions and groups a saved contact can have, for the contact tools.
 - `ink_get_app_settings`, `ink_list_apps`, `ink_list_countries` — app config and reference data.
 - `ink_search_cards` / `ink_get_card` — find card designs in a category (id, title, price, photo count), or get suggestions for a text query; then one card by id. Use these instead of `ink_list_categories` with `view: "full"`.
 - `ink_get_account` — profile, credit/rewards balances, address summary (never credentials).

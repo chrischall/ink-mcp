@@ -58,7 +58,8 @@ function arrival(option: ShippingOption | undefined): string | undefined {
 function corrections(given: Record<string, unknown>, checked: CheckedAddress) {
   const changed = ADDRESS_FIELDS.filter((f) => {
     const [from, to] = [text(given[f]).toLowerCase(), text(checked[f]).toLowerCase()];
-    return f === 'postalcode' ? from === '' || !to.startsWith(from) : from !== to;
+    if (from === to) return false;
+    return f === 'postalcode' ? from === '' || !to.startsWith(from) : true;
   });
   return Object.fromEntries(changed.map((f) => [f, { from: text(given[f]), to: text(checked[f]) }]));
 }
