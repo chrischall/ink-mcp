@@ -115,6 +115,11 @@ In 0.1.0 the six catalog tools returned exactly what Ink sent. They now return l
 - **`ink_list_categories` returns a summary**: each category's name, filters and product count, plus the gift categories. For product IDs, use `ink_search_cards` with a category id. `view: "full"` has them too, but is about 750,000 characters.
 - **`ink_get_app_settings` leaves out keys, secrets, tokens and user IDs**, also with `view: "full"`.
 
+From 0.6.1, some fields are left out of `view: "full"` too:
+
+- **`ink_list_orders` and `ink_get_order`** leave out the card type, the last four digits, the payment description that repeats them, and `thread_key`.
+- **`ink_get_account`** leaves out the account's `unique_code`.
+
 ## Development
 
 ```sh
