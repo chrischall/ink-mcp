@@ -42,6 +42,8 @@ const REGISTERED = [
   'ink_prepare_card',
   'ink_get_cart',
   'ink_remove_from_cart',
+  'ink_quote_card',
+  'ink_verify_address',
   'ink_upload_slots',
 ];
 
