@@ -333,57 +333,88 @@ describe('defensive and fallback branches', () => {
 });
 
 describe('ink_upsert_contact (confirm-gated write)', () => {
-  function writeClient() {
-    const post = vi.fn(async (_path: string, body: Record<string, unknown>) => ({ success: true, id: '555', ...body }));
-    return { client: { get: vi.fn(), post } as unknown as InkClient, post };
+  const saved = {
+    id: '42', name: 'Ada Lovelace', street1: '1 Example St', street2: 'Apt 2', city: 'Springfield', state: 'TX',
+    postalcode: '00000', country: 'United States', relationship_id: '2', you: false, ra_name_hidden: true,
+  };
+  const created = { name: 'Ada Lovelace', street1: '1 Example St', city: 'Springfield', postalcode: '00000' };
+
+  function writeClient(recipients: unknown = [saved]) {
+    const post = vi.fn(async (path: string, body: Record<string, unknown> = {}) =>
+      path === '/addressbook/read' ? (recipients === null ? null : { recipients }) : { success: true, ...body },
+    );
+    const writes = () => post.mock.calls.filter(([path]) => path !== '/addressbook/read');
+    return { client: { get: vi.fn(), post } as unknown as InkClient, writes };
   }
+  const harness = (client: InkClient, elicit?: typeof ELICIT_DECLINE) =>
+    createTestHarness((s) => registerAccountTools(s, client), elicit);
 
   it('previews without writing, then creates via /addressbook/create on confirm', async () => {
-    const { client, post } = writeClient();
-    const h = await createTestHarness((s) => registerAccountTools(s, client));
-    const args = { name: 'Ada Lovelace', city: 'Springfield', street2: '' };
+    const { client, writes } = writeClient();
+    const h = await harness(client);
+    const args = { ...created, street2: '' };
     const preview = await confirmPreview(h, 'ink_upsert_contact', args);
     expect(preview.confirmToken).toBeTruthy();
-    expect(post).not.toHaveBeenCalled(); // phase 1 sends nothing
+    expect(writes()).toEqual([]);
     const done = await callConfirmed(h, 'ink_upsert_contact', args);
-    expect(post).toHaveBeenCalledWith(
-      '/addressbook/create',
-      expect.objectContaining({ name: 'Ada Lovelace', city: 'Springfield', forced: false, you: 0, ra_name_hidden: false }),
-    );
-    // No stray recipient/* path, no update id, and empty fields are dropped.
-    const [, body] = post.mock.calls[0]!;
-    expect(body).not.toHaveProperty('id');
-    expect(body).not.toHaveProperty('street1');
-    expect(body).not.toHaveProperty('street2');
-    expect(textOf(done)).toMatch(/Ada|555/);
+    // Exact body: no id, and the empty street2 is left out as the app does.
+    expect(writes()).toEqual([
+      ['/addressbook/create', { ...created, ra_name_hidden: false, you: 0, forced: false }],
+    ]);
+    expect(textOf(done)).toContain('Ada Lovelace');
     await h.close();
   });
 
-  it('updates by contact_id via /addressbook/update, keying on id', async () => {
-    const { client, post } = writeClient();
-    const h = await createTestHarness((s) => registerAccountTools(s, client));
-    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham', relationship_id: 7 });
-    expect(post).toHaveBeenCalledWith(
-      '/addressbook/update',
-      expect.objectContaining({ id: '42', city: 'Durham', relationship_id: 7 }),
-    );
+  it('an update sends the whole saved record with only the given fields changed', async () => {
+    const { client, writes } = writeClient();
+    const h = await harness(client);
+    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
+    expect(writes()).toEqual([['/addressbook/update', { ...saved, city: 'Durham', you: 0, forced: false }]]);
     await h.close();
   });
 
-  it('refuses a create with no name, before any confirmation', async () => {
-    const { client, post } = writeClient();
-    const h = await createTestHarness((s) => registerAccountTools(s, client));
-    const res = await h.callTool('ink_upsert_contact', { city: 'Nowhere' });
+  it('an update can clear street2, change the relationship, and keeps the "you" flag', async () => {
+    const { client, writes } = writeClient([{ ...saved, you: true }]);
+    const h = await harness(client);
+    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', street2: '', relationship_id: 7 });
+    const { street2: _cleared, ...rest } = saved;
+    expect(writes()).toEqual([['/addressbook/update', { ...rest, relationship_id: 7, you: 1, forced: false }]]);
+    await h.close();
+  });
+
+  it('names the contact by id in the preview when the saved record has no name', async () => {
+    const { client } = writeClient([{ id: '42', city: 'Springfield' }]);
+    const h = await harness(client);
+    const preview = await confirmPreview(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
+    expect(JSON.stringify(preview)).toContain('Update contact 42');
+    await h.close();
+  });
+
+  it.each([[[saved]], [null]])('refuses to update a contact that is not in the address book', async (book) => {
+    const { client, writes } = writeClient(book);
+    const h = await harness(client);
+    const res = await h.callTool('ink_upsert_contact', { contact_id: '999', city: 'Durham' });
     expect((res as { isError?: boolean }).isError).toBe(true);
-    expect(post).not.toHaveBeenCalled();
+    expect(textOf(res)).toMatch(/no contact with id 999/);
+    expect(writes()).toEqual([]);
+    await h.close();
+  });
+
+  it.each(['name', 'street1', 'city', 'postalcode'])('refuses a create without %s', async (field) => {
+    const { client, writes } = writeClient();
+    const h = await harness(client);
+    const res = await h.callTool('ink_upsert_contact', { ...created, [field]: '' });
+    expect((res as { isError?: boolean }).isError).toBe(true);
+    expect(textOf(res)).toContain(field);
+    expect(writes()).toEqual([]);
     await h.close();
   });
 
   it('writes nothing when the confirmation is declined', async () => {
-    const { client, post } = writeClient();
-    const h = await createTestHarness((s) => registerAccountTools(s, client), ELICIT_DECLINE);
-    await h.callTool('ink_upsert_contact', { name: 'Ada Lovelace' });
-    expect(post).not.toHaveBeenCalled();
+    const { client, writes } = writeClient();
+    const h = await harness(client, ELICIT_DECLINE);
+    await h.callTool('ink_upsert_contact', created);
+    expect(writes()).toEqual([]);
     await h.close();
   });
 });
