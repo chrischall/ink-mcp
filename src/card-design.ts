@@ -60,6 +60,12 @@ export interface TextRender {
   request_id?: unknown;
 }
 
+/** A color by its name, or by the id the cart gives back. */
+export interface ColorPick {
+  color?: string;
+  styleId?: string;
+}
+
 export interface Design {
   /** The `template` name the cart wants. */
   template: string;
@@ -71,6 +77,14 @@ export interface Design {
   hasInsidePhoto: boolean;
   /** The front text fields in order, each as e.g. '"Personalize!", top center, 25% down'. */
   frontText: string[];
+  /** The colors to choose from, or none when there is only one. Some cards use this for wording, such as "Merry Christmas". */
+  colors: string[];
+  /** The one chosen. */
+  color: string | undefined;
+  /** What the cart calls that color; '0' is Ink's default. */
+  styleId: string;
+  /** Where a signature goes on the message side. */
+  signatureBox: Layer | undefined;
   textSizes: TextSize[];
 }
 
@@ -99,7 +113,7 @@ const photosOf = (side: Side): Layer[] => side.photo_objects?.photo_object ?? []
 const textsOf = (side: Side): Layer[] => side.text_objects?.text_object ?? [];
 
 /** The sides, message box and photo slots of a card in one format. */
-export function readDesign(reply: TemplatesReply, format: Format): Design {
+export function readDesign(reply: TemplatesReply, format: Format, pick: ColorPick = {}): Design {
   const config = reply?.ucd_config;
   const all = reply?.ucd_data?.workspace_set?.workspace?.template;
   if (!config || !Array.isArray(all)) throw cannotBuild('Ink sent no design for it');
@@ -109,15 +123,21 @@ export function readDesign(reply: TemplatesReply, format: Format): Design {
   );
   if (!support) throw cannotBuild(`it is not sold as a ${format} card`);
 
-  const sides = support.caption.map((caption) => {
+  const originals = support.caption.map((caption) => {
     const side = all.find((s) => s.caption === caption);
     if (!side) throw cannotBuild(`its "${caption}" side is missing`);
-    return prepareSide(side);
+    return side;
   });
+  const rasters = originals[0]!.raster_objects?.raster_object ?? [];
+  const names = colorNames(rasters);
+  const color = pickColor(rasters, names, pick);
+  const sides = originals.map((side) => prepareSide(side, color));
   const front = sides[0]!;
   const inner = sides.slice(1);
   const messageSide = inner.find((s) => textsOf(s).length > 0);
   if (!messageSide) throw cannotBuild('it has no place for a message');
+
+  const signature = originals[sides.indexOf(messageSide)]!.asset_objects?.asset_object.find(isSignature);
 
   const orientation = Number(front.web_w) > Number(front.web_h) ? 'landscape' : 'portrait';
   return {
@@ -129,6 +149,10 @@ export function readDesign(reply: TemplatesReply, format: Format): Design {
     photoSlots: photosOf(front).map((slot) => describeSlot(slot, front)),
     hasInsidePhoto: inner.some((s) => photosOf(s).length > 0),
     frontText: textsOf(front).map((field) => describeField(field, front)),
+    colors: names.length > 1 ? names : [],
+    color: names[color],
+    styleId: Number(rasters[color]?.is_default) === 1 ? '0' : String(rasters[color]?.subproduct_option_id ?? '0'),
+    signatureBox: signature,
     textSizes: config.auto_size_setting,
   };
 }
@@ -155,17 +179,47 @@ function describeField(field: Layer, side: Side): string {
   return `"${String(field.txt || field.txt_placeholder || 'text')}", ${placeOf(field, side)}, ${down}% down`;
 }
 
-function prepareSide(original: Side): Side {
+/** A copy of a side as the app sends it: in one color, unsigned. */
+function prepareSide(original: Side, color: number): Side {
   const side = structuredClone(original);
   side.auto_align = 0;
   if (side.raster_objects) {
-    // One entry per colour choice. Ink's default is the one the app starts on.
-    const colours = side.raster_objects.raster_object;
-    const chosen = colours.find((c) => Number(c.is_default) === 1) ?? colours[0];
+    // One entry per color, in the same order on every side.
+    const colors = side.raster_objects.raster_object;
+    const chosen = colors[color] ?? colors[0];
     side.raster_objects.raster_object = chosen ? [{ ...chosen, is_default: 1 }] : [];
+    // Only the front names a text color: its text fields follow the artwork.
+    if (chosen?.text_color && side.text_objects) {
+      side.text_objects.text_object = textsOf(side).map((field) => ({ ...field, color: chosen.text_color }));
+    }
   }
-  if (side.asset_objects) side.asset_objects.asset_object = []; // unsigned
+  if (side.asset_objects) side.asset_objects.asset_object = side.asset_objects.asset_object.filter((a) => !isSignature(a));
   return side;
+}
+
+const isSignature = (asset: Layer): boolean => Number(asset.is_signature) === 1;
+
+/** The color names, made unique: a few cards leave one blank or use the same name for all. */
+function colorNames(colors: Layer[]): string[] {
+  const names = colors.map((c) => String(c.name ?? '').trim());
+  return names.map((name, i) => (name && names.indexOf(name) === names.lastIndexOf(name) ? name : `${name || 'color'} ${i + 1}`));
+}
+
+/** Which color was asked for: by name from a tool, by style id from the cart, or Ink's default. */
+function pickColor(colors: Layer[], names: string[], pick: ColorPick): number {
+  const standard = Math.max(0, colors.findIndex((c) => Number(c.is_default) === 1));
+  if (pick.color !== undefined) {
+    const wanted = pick.color.trim().toLowerCase();
+    const found = names.findIndex((n) => n.toLowerCase() === wanted);
+    if (found < 0) {
+      throw new McpToolError(`ink-mcp: this card has no color "${pick.color}".`, {
+        hint: names.length > 1 ? `Pick one of: ${names.join(', ')}.` : 'It comes in one color only, so leave color out.',
+      });
+    }
+    return found;
+  }
+  const found = colors.findIndex((c) => String(c.subproduct_option_id) === pick.styleId);
+  return found < 0 ? standard : found;
 }
 
 /** The text layer the message goes in, with its box as numbers. */
@@ -296,6 +350,21 @@ export function placeMessage(design: Design, message: string, render: TextRender
     messageSide,
     sides: design.sides.map((s) => (s === design.messageSide ? messageSide : s)),
   };
+}
+
+/** A copy of the design signed with a picture, as large as its box allows and level with the message's left edge. */
+export function placeSignature(design: Design, picture: PlacedPhoto): Design {
+  // Without this link Ink draws `file`; with it, the template's "Tap to sign" prompt.
+  const { signed_url, ...box } = design.signatureBox!;
+  const [w, h] = [Number(box.w), Number(box.h)];
+  const scale = Math.min(w / picture.width, h / picture.height); // Ink itself fills the width and cuts off the rest
+  const height = picture.height * scale;
+  const signed = { ...box, file: picture.id, w: picture.width * scale, h: height, y: Number(box.y) + (h - height) / 2 };
+  const messageSide: Side = {
+    ...design.messageSide,
+    asset_objects: { asset_object: [...design.messageSide.asset_objects!.asset_object, signed] },
+  };
+  return { ...design, messageSide, sides: design.sides.map((s) => (s === design.messageSide ? messageSide : s)) };
 }
 
 /** What each front text field will print, in order. */

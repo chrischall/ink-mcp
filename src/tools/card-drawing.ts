@@ -7,6 +7,7 @@ import {
   placeFrontText,
   readDesign,
   textRenderBody,
+  type ColorPick,
   type Design,
   type Format,
   type TemplatesReply,
@@ -17,13 +18,13 @@ import { refuse } from './_shared.js';
 export function cardDrawing(client: InkClient) {
   const renderText = (body: Record<string, unknown>) => client.post<TextRender>('/design.ink_make_text2', body);
 
-  async function loadDesign(categoryId: string, productId: string, format: Format): Promise<Design> {
+  async function loadDesign(categoryId: string, productId: string, format: Format, pick: ColorPick): Promise<Design> {
     const reply = await client.post<TemplatesReply>('/design.uucd_templates', {
       id: productId,
       subproduct_id: productId,
       category_id: categoryId,
     });
-    return readDesign(reply, format);
+    return readDesign(reply, format, pick);
   }
 
   async function renderMessage(design: Design, message: string): Promise<{ render: TextRender; fits: boolean }> {
