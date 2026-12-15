@@ -9,7 +9,8 @@ import {
 import { z } from 'zod';
 import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
-import { buildFileData, formatOf, placeFrontText, placeMessage, placeSignature, uprightImageSize, type PlacedPhoto } from '../card-design.js';
+import { buildFileData, formatOf, placeFrontText, placeMessage, placeSignature, type PlacedPhoto } from '../card-design.js';
+import { uprightImageSize } from '../photos.js';
 import { cardDrawing } from './card-drawing.js';
 import { familyMeta, idText, jsonResponse, refuse, usd } from './_shared.js';
 

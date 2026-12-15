@@ -3,8 +3,8 @@ import { CONFIRM_FLOW_SENTENCE, CONFIRM_INJECTION_RULE, confirmTokenParam, confi
 import { z } from 'zod';
 import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
-import { uprightImageSize, type PlacedPhoto } from '../card-design.js';
-import { describeFile, photoFields, readPhoto } from '../photos.js';
+import type { PlacedPhoto } from '../card-design.js';
+import { describeFile, photoFields, readPhoto, uprightImageSize } from '../photos.js';
 import { familyMeta, idText, jsonResponse, refuse } from './_shared.js';
 
 // The signatures saved on the account. Each is a photo Ink already has, so one can sign a card without an upload.

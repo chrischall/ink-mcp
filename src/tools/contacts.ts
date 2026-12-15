@@ -8,13 +8,14 @@ import {
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { contactIn, readAddressBook } from './address-book.js';
-import { familyMeta, idText, jsonResponse, refuse, viewResponse } from './_shared.js';
+import { familyMeta, idArg, idText, jsonResponse, refuse, viewResponse } from './_shared.js';
 
-// Confirm-gated writes on a saved contact: delete it, and manage its occasions
-// and groups. Paths and bodies are the app's own (build 8214, captured
-// 2026-12-15), and each was accepted by the live API on a throwaway contact.
-// Every tool reads the address book first, so the preview names what will
-// change and an id from another contact is refused before anything is sent.
+// Confirm-gated writes on a saved contact: create, update or delete it, and
+// manage its occasions and groups. Paths and bodies are the app's own (build
+// 8214, captured 2026-12-15), and each was accepted by the live API on a
+// throwaway contact. A change to a saved contact reads the address book first,
+// so the preview names what will change and an id from another contact is
+// refused before anything is sent.
 // Prepare-only: nothing here touches a cart, checkout or payment.
 
 const CONFIRM = `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`;
@@ -69,6 +70,32 @@ function findOccasion(contact: Contact, id: string): SavedOccasion {
 
 const names = (items: Named[]): string => items.map((i) => i.name).join(', ');
 
+// The contact fields the app sends to /addressbook/create and /addressbook/update
+// (captured from build 8214, 2026-12-14). `name` is one full-name string; Ink
+// splits it. The app leaves an empty street2 out.
+const CONTACT_FIELDS = ['name', 'street1', 'street2', 'city', 'state', 'postalcode', 'country'] as const;
+
+// The fields the app itself insists on before it will save a new contact.
+const REQUIRED_TO_CREATE = ['name', 'street1', 'city', 'postalcode'] as const;
+
+// Build the request body. An update starts from the `saved` record because the
+// app always sends the whole contact, and Ink refuses a partial one ("Address 1
+// is required.", live 2026-12-15).
+// `forced` and `ra_name_hidden` carry the values the app sent. `you: 0` for an
+// ordinary contact was accepted live (2026-12-15).
+function contactBody(args: Record<string, unknown>, saved: Record<string, unknown> = {}): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (args.contact_id) body.id = args.contact_id;
+  for (const f of [...CONTACT_FIELDS, 'relationship_id']) {
+    const value = args[f] ?? saved[f];
+    if (value !== undefined && value !== null && value !== '') body[f] = value;
+  }
+  body.ra_name_hidden = Boolean(saved.ra_name_hidden);
+  body.you = saved.you ? 1 : 0;
+  body.forced = false;
+  return body;
+}
+
 export function registerContactTools(server: McpServer, client: InkClient): void {
   /** Ask for confirmation, then send. Returns the gate's answer, or `undefined` once sent. */
   const send = async (
@@ -79,6 +106,56 @@ export function registerContactTools(server: McpServer, client: InkClient): void
     const gate = await confirmWrite(ctx, { ...rest, account: undefined, request: { method: 'POST', path, body } });
     return gate ? { gate } : { result: await client.post<unknown>(path, body as Record<string, unknown>) };
   };
+
+  server.registerTool(
+    'ink_upsert_contact',
+    {
+      description:
+        'Create a new Ink Cards contact, or update an existing one by contact_id (from ' +
+        'ink_list_address_book). A new contact needs name, street1, city and postalcode; an update keeps ' +
+        'every field you leave out. Prepares the address book ' +
+        'only; it never places or pays for an order. Ink verifies the address server-side and may ' +
+        'return suggested corrections — review the result. ' +
+        CONFIRM,
+      inputSchema: z.object({
+        contact_id: idText.optional().describe('Omit to create; pass a contact_id to update that contact.'),
+        name: z.string().optional().describe('The contact\'s full name, e.g. "Ada Lovelace" or "Mom & Dad". Required when creating.'),
+        street1: z.string().optional(),
+        street2: z.string().optional().describe('Pass "" on an update to leave it out.'),
+        city: z.string().optional(),
+        state: z.string().optional().describe('State / province, e.g. "NC".'),
+        postalcode: z.string().optional().describe('Postal / ZIP code.'),
+        country: z.string().optional().describe('Country name, e.g. "United States".'),
+        relationship_id: idArg
+          .transform(Number)
+          .pipe(z.number().int()) // Ink is sent a number
+          .optional()
+          .describe('Optional relationship id, from `relationships` in ink_list_address_book.'),
+        confirmToken: confirmTokenParam,
+      }),
+      annotations: ADDS,
+      _meta: familyMeta('change', { aliases: ['add contact', 'edit contact', 'save address'] }),
+    },
+    async (args, ctx) => {
+      const isUpdate = typeof args.contact_id === 'string' && args.contact_id.length > 0;
+      const missing = isUpdate ? [] : REQUIRED_TO_CREATE.filter((f) => !args[f]);
+      if (missing.length > 0) {
+        throw refuse(`a new contact also needs ${missing.join(', ')}.`, 'To change an existing contact instead, pass its contact_id from ink_list_address_book.');
+      }
+      const saved = isUpdate ? contactIn(await readAddressBook(client), args.contact_id!) : undefined;
+      const body = contactBody(args, saved);
+      const { gate, result } = await send(ctx, {
+        tool: 'ink_upsert_contact',
+        action: isUpdate ? 'ink.contact.update' : 'ink.contact.create',
+        summary: `${isUpdate ? 'Update' : 'Create'} contact ${body.name ?? args.contact_id}`,
+        target: isUpdate ? String(args.contact_id) : '',
+        path: isUpdate ? '/addressbook/update' : '/addressbook/create',
+        body,
+        confirmToken: args.confirmToken,
+      });
+      return gate ?? viewResponse('compact', result);
+    },
+  );
 
   server.registerTool(
     'ink_delete_contact',
@@ -140,7 +217,7 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       const wanted = saved ? String(saved.event_type_id) : occasion;
       if (!wanted) throw refuse('a new entry needs an occasion', 'Pass occasion, e.g. "Birthday".');
 
-      const types = (await client.post<{ event_types?: OccasionType[] }>('/event_type/list'))?.event_types ?? [];
+      const types = (await client.post<{ event_types?: OccasionType[] }>('/event_type/list')).event_types ?? [];
       const type = pick(types, wanted);
       if (!type) throw refuse(`no occasion type "${wanted}"`, `Ink's occasion types: ${names(types)}.`);
 
@@ -211,7 +288,7 @@ export function registerContactTools(server: McpServer, client: InkClient): void
     },
     async ({ contact_id, group, confirmToken }, ctx) => {
       const contact = await findContact(client, contact_id);
-      const types = (await client.post<{ group_types?: Named[] }>('/group_type/list'))?.group_types ?? [];
+      const types = (await client.post<{ group_types?: Named[] }>('/group_type/list')).group_types ?? [];
       const type = pick(types, group);
       if (!type) throw refuse(`no group "${group}"`, `Ink's groups: ${names(types)}.`);
       if (contact.groups?.some((g) => g.name === type.name)) {

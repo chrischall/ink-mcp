@@ -2,18 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { Signer, SignerKeyError, canonicalQuery } from '../src/signer.js';
 
 describe('canonicalQuery', () => {
-  it('is empty for an absent or empty query (the POST case)', () => {
-    expect(canonicalQuery()).toBe('');
+  it('is empty for an empty query (the POST case)', () => {
     expect(canonicalQuery('')).toBe('');
-    expect(canonicalQuery({})).toBe('');
   });
 
   it('sorts by key and concatenates k+v with no separators', () => {
-    expect(canonicalQuery({ b: '2', a: '1' })).toBe('a1b2');
-  });
-
-  it('URL-decodes values (dict input, percent-encoded)', () => {
-    expect(canonicalQuery([['b', '2'], ['a', '1%20x']])).toBe('a1 xb2');
+    expect(canonicalQuery('b=2&a=1')).toBe('a1b2');
   });
 
   it('decodes a raw query string once', () => {
@@ -21,14 +15,14 @@ describe('canonicalQuery', () => {
   });
 
   it('passes a malformed percent-escape through unchanged', () => {
-    expect(canonicalQuery([['a', '100%']])).toBe('a100%');
+    expect(canonicalQuery('a=100%')).toBe('a100%');
   });
 
   it('breaks ties on duplicate keys by value', () => {
-    expect(canonicalQuery([['a', '2'], ['a', '1']])).toBe('a1a2');
-    expect(canonicalQuery([['a', '1'], ['a', '2']])).toBe('a1a2');
+    expect(canonicalQuery('a=2&a=1')).toBe('a1a2');
+    expect(canonicalQuery('a=1&a=2')).toBe('a1a2');
     // Equal key AND value exercises the zero branch of the comparator.
-    expect(canonicalQuery([['a', '1'], ['a', '1']])).toBe('a1a1');
+    expect(canonicalQuery('a=1&a=1')).toBe('a1a1');
   });
 });
 
@@ -57,7 +51,7 @@ describe('Signer (synthetic build-8214-shaped keys, pinned HMAC vectors)', () =>
   });
 
   it('signv2() over a populated query (pinned vector)', () => {
-    expect(signer().signv2([['b', '2'], ['a', '1%20x']])).toBe(SIGNV2_Q_VEC);
+    expect(signer().signv2('b=2&a=1%20x')).toBe(SIGNV2_Q_VEC);
   });
 
   it('signv2() over an empty query is the POST constant (pinned vector)', () => {
@@ -66,7 +60,7 @@ describe('Signer (synthetic build-8214-shaped keys, pinned HMAC vectors)', () =>
   });
 
   it('headers() bundles all three, with a supplied timestamp', () => {
-    const h = signer().headers('ink_ios', 'ABC123', [['b', '2'], ['a', '1%20x']], '1700000000000');
+    const h = signer().headers('ink_ios', 'ABC123', 'b=2&a=1%20x', '1700000000000');
     expect(h).toEqual({
       sign: SIGN_VEC,
       signv2: SIGNV2_Q_VEC,

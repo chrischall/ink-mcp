@@ -18,7 +18,7 @@ export interface AddressBook<C> {
 }
 
 export async function readAddressBook<C = SavedContact>(client: InkClient): Promise<AddressBook<C>> {
-  return (await client.post<AddressBook<C>>('/addressbook/read')) ?? {};
+  return client.post<AddressBook<C>>('/addressbook/read');
 }
 
 export function contactIn<C extends { id?: unknown }>(book: AddressBook<C>, id: string): C {

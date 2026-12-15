@@ -6,15 +6,12 @@ import {
   assertNotEdgeBlocked,
   describeTransportFailure,
   fetchBounded,
-  loadDotenvSafely,
   parseJsonBody,
   redactValues,
   truncateErrorMessage,
 } from '@chrischall/mcp-utils';
 import type { SyncStatePersistence } from '@chrischall/mcp-utils/session';
 import { createHash, randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Signer, type SignedHeaders } from './signer.js';
 import {
   APP,
@@ -41,16 +38,6 @@ import {
   isDebugLog,
 } from './config.js';
 import { createSessionCache, reportCacheWriteFailure, type MintedPrincipal } from './session-cache.js';
-
-// Load .env for local dev; silently skip if dotenv is unavailable (e.g. a
-// bundled deployment). The try/catch also guards a runtime where
-// `import.meta.url` is undefined.
-try {
-  const dir = dirname(fileURLToPath(import.meta.url));
-  await loadDotenvSafely({ path: join(dir, '..', '.env') });
-} catch {
-  /* v8 ignore next -- only reached in a non-Node runtime: no .env to load */
-}
 
 /** A structured Ink Cards API failure (HTTP error, or an envelope `success:false`). */
 export class InkApiError extends McpToolError {
@@ -266,14 +253,14 @@ export class InkClient {
    * `is_authenticated` does. Reported as a 401, which is what it amounts to.
    */
   private async assertSignedIn(cred: InkCredential): Promise<void> {
-    const hello = await this.send<{ is_authenticated?: unknown } | null>(
+    const hello = await this.send<{ is_authenticated?: unknown }>(
       'POST',
       '/hello',
       this.getSigner().headers(APP, cred.uid),
       baseParams(cred, 'true'),
       credPairs(cred),
     );
-    if (hello?.is_authenticated === false) {
+    if (hello.is_authenticated === false) {
       throw new InkApiError(401, 'POST', '/hello', 'Ink Cards says this session is not signed in.');
     }
   }
@@ -327,11 +314,11 @@ export class InkClient {
       form.set('profile', '0');
       form.set('photo', new Blob([new Uint8Array(photo.bytes)], { type: photo.mimeType }), photo.fileName);
       const headers = this.getSigner().headers(APP, cred.uid, query);
-      return this.send<{ id?: unknown } | null>('POST', `/photo?${query}`, headers, form, credPairs(cred), {
+      return this.send<{ id?: unknown }>('POST', `/photo?${query}`, headers, form, credPairs(cred), {
         timeoutFactor: UPLOAD_TIMEOUT_FACTOR,
       });
     });
-    if (!reply?.id) throw new McpToolError('ink-mcp: Ink took the photo but returned no id for it.', { hint: 'Try again.' });
+    if (!reply.id) throw new McpToolError('ink-mcp: Ink took the photo but returned no id for it.', { hint: 'Try again.' });
     return String(reply.id);
   }
 
@@ -402,8 +389,8 @@ export class InkClient {
       pairs,
       { assertOk: false },
     );
-    const uid = typeof hello?.uid === 'string' ? hello.uid : '';
-    if (!uid || hello?.success === false) {
+    const uid = typeof hello.uid === 'string' ? hello.uid : '';
+    if (!uid || hello.success === false) {
       throw new Error(
         'ink-mcp: Ink Cards /hello did not return a device uid — the onboarding handshake failed. ' +
           'Try again; if it persists the app build may have changed (signer pinned to build 8214).',
@@ -412,20 +399,20 @@ export class InkClient {
 
     const loginBody = { ...helloBody, uid, email, password, login_from: LOGIN_FROM };
     const loginPairs: ReadonlyArray<readonly [string | undefined, string]> = [...pairs, [uid, '<uid>']];
-    let resp: { success?: unknown } | null;
+    let resp: { success?: unknown };
     try {
       resp = await this.send('POST', '/user/login', this.getSigner().headers(APP, uid), loginBody, loginPairs, {
         assertOk: false,
       });
       // `success:true` alone decides a sign-in; only without it does `result` count.
-      if (resp?.success !== true) assertEnvelopeOk(resp, 'POST', '/user/login', loginPairs);
+      if (resp.success !== true) assertEnvelopeOk(resp, 'POST', '/user/login', loginPairs);
     } catch (err) {
       if (!isSessionRejection(err)) throw err;
       const rejected = new LoginRejectedError(`ink-mcp: Ink Cards login failed. ${err.message}`);
       this.refused.set(pairKey, rejected);
       throw rejected;
     }
-    if (resp?.success !== true) {
+    if (resp.success !== true) {
       throw new McpToolError(
         'ink-mcp: Ink Cards /user/login answered without saying whether the sign-in worked.',
         { kind: 'unknown', hint: 'The credential was not judged; try again.' },
@@ -502,7 +489,7 @@ export class InkClient {
             (text ? ` — ${upstreamText(redactPairs, text)}` : ''),
         );
       }
-      const json = parseJsonBody(text, { ...where, status: response.status, headers: response.headers }) ?? null;
+      const json = parseJsonBody(text, { ...where, status: response.status, headers: response.headers }) ?? {};
       // The onboarding calls (`assertOk:false`) judge their own answer in `login`.
       // Everything else asserts the envelope here.
       if (opts.assertOk !== false) assertEnvelopeOk(json, method, endpoint, redactPairs);
@@ -535,7 +522,6 @@ function assertEnvelopeOk(
   path: string,
   redactPairs: ReadonlyArray<readonly [string | undefined, string]>,
 ): void {
-  if (json === null || typeof json !== 'object') return;
   const env = json as { success?: unknown; result?: unknown; message?: unknown };
   const failed = env.success === false || (typeof env.result === 'string' && env.result !== 'ok');
   if (failed) {

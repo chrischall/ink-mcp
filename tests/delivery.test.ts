@@ -107,7 +107,7 @@ describe('ink_quote_card', () => {
   it.each([
     ['names someone else', { ...ONE, recipients: [{ contact_id: 22 }] }],
     ['leaves someone out', { ...TWO, recipients: [] }],
-    ['is empty', null],
+    ['is empty', {}],
   ])('does not claim a recipient when the reply %s', async (_n, quote) => {
     const { call } = await open({ quote });
     expect((await call('ink_quote_card', { contact_ids: ['11'] })).text).toMatch(/did not confirm/);
@@ -173,7 +173,7 @@ describe('ink_verify_address', () => {
     ['an unknown contact', { contact_id: '99' }, /no contact with id 99/],
     ['no answer from Ink', TYPED, /did not check/],
   ])('refuses %s', async (_n, args, re) => {
-    const { call } = await open({ dpv: null });
+    const { call } = await open({ dpv: {} });
     expect((await call('ink_verify_address', args)).text).toMatch(re);
   });
 });

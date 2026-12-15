@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { holidayDate, nextHolidayIso, annotateEventDate } from '../src/holidays.js';
 import { isMediaUrl } from '../src/sanitize.js';
 import { parseSubtitleDate } from '../src/subtitle-dates.js';
-import { annotateEventTypes, summarizeCategories, summarizeCountries } from '../src/tools/_shared.js';
+import { annotateEventTypes, summarizeCategories, summarizeCountries } from '../src/tools/catalog-summaries.js';
 
 // These cover branches the Part 1 commits left untested (CI enforces 100%).
 
@@ -40,7 +40,7 @@ describe('subtitle-dates: rejected parts', () => {
   });
 });
 
-describe('_shared: non-array payloads pass through', () => {
+describe('catalog summaries: non-array payloads pass through', () => {
   it('summarizeCategories / annotateEventTypes / summarizeCountries return input unchanged', () => {
     expect(summarizeCategories({ nope: 1 })).toEqual({ nope: 1 });
     expect(annotateEventTypes({ nope: 1 })).toEqual({ nope: 1 });
@@ -62,11 +62,6 @@ describe('_shared: non-array payloads pass through', () => {
     expect(summarizeCountries({ countries: [{ name: 'US', code: 'US' }] }, 'zz')).toEqual({ country: null, states: [] });
   });
 
-  it('non-object payloads coalesce to empty', () => {
-    expect(annotateEventTypes(null)).toBeNull();
-    expect(summarizeCountries(undefined)).toBeUndefined();
-  });
-
   it('country match tolerates missing code/name and non-array states', () => {
     const data = { countries: [{ timing: 'n/a' }, { name: 'Narnia', code: 'NA', states: 'oops' }] };
     const r = summarizeCountries(data, 'narnia') as any;
@@ -81,7 +76,7 @@ describe('sanitize: isMediaUrl malformed-URL guard', () => {
   });
 });
 
-describe('_shared: summarizeCountries single-country path', () => {
+describe('catalog summaries: summarizeCountries single-country path', () => {
   const data = {
     countries: [
       {

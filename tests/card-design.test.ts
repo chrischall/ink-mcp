@@ -9,8 +9,8 @@ import {
   placePhoto,
   readDesign,
   textRenderBody,
-  uprightImageSize,
 } from '../src/card-design.js';
+import { uprightImageSize } from '../src/photos.js';
 import { jpeg, png, templatesReply } from './_cards.js';
 
 describe('readDesign', () => {
