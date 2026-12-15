@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { buildFileData, formatOf, placeFrontText, placeMessage, placeSignature, uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { cardDrawing } from './card-drawing.js';
-import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
+import { familyMeta, idText, jsonResponse, refuse, usd } from './_shared.js';
 
 // Showing the Ink cart and taking a card out of it. The Ink app has no screen for this cart.
 
@@ -144,7 +144,7 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
         'Take a card out of the Ink Cards cart. The card cannot be restored, only prepared again. ' +
         `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`,
       inputSchema: z.object({
-        item_id: z.string().min(1).describe('The item_id from ink_get_cart.'),
+        item_id: idText.describe('The item_id from ink_get_cart.'),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },

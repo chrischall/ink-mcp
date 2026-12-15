@@ -51,9 +51,10 @@ export function registerHealthcheckTools(server: McpServer, client: InkClient): 
         'mint a uid + device_id, and the password is never stored — or set a previously-minted ' +
         'INK_UID and INK_DEVICE_ID directly. Keep all of these out of git.',
       credential_rejected:
-        'Ink Cards rejected the credential. Your minted session (uid + device_id) has likely ' +
-        'expired — re-onboard with email + password (INK_EMAIL / INK_PASSWORD). The password is ' +
-        'not stored, so there is no auto-refresh; retrying will not fix it.',
+        'Ink Cards rejected the credential (uid + device_id), and retrying will not fix it. ' +
+        'If you set INK_UID + INK_DEVICE_ID, or INK_PRINCIPAL, the server never replaces that session: ' +
+        'reconnect a hosted connector, or remove those and set INK_EMAIL + INK_PASSWORD. If the server ' +
+        'signed in with INK_EMAIL + INK_PASSWORD itself, restart it to sign in once more.',
     },
   });
 }

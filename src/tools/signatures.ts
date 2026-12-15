@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { describeFile, photoFields, readPhoto } from '../photos.js';
-import { familyMeta, jsonResponse, refuse } from './_shared.js';
+import { familyMeta, idText, jsonResponse, refuse } from './_shared.js';
 
 // The signatures saved on the account. Each is a photo Ink already has, so one can sign a card without an upload.
 
@@ -99,7 +99,7 @@ export function registerSignatureTools(server: McpServer, client: InkClient): vo
         'Delete a signature saved on the Ink Cards account. It cannot be restored, only saved again. ' +
         `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`,
       inputSchema: z.object({
-        signature_id: z.union([z.string(), z.number()]).describe('The signature_id from ink_list_signatures.'),
+        signature_id: idText.describe('The signature_id from ink_list_signatures.'),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },

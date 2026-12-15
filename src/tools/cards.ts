@@ -22,7 +22,7 @@ import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, describeFile, phot
 import { cardDrawing } from './card-drawing.js';
 import { NOT_ORDERED, readCart } from './cart.js';
 import { savedSignature } from './signatures.js';
-import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
+import { familyMeta, idArg, idText, jsonResponse, refuse, usd } from './_shared.js';
 
 // Previewing a card and putting one in the Ink cart. cart.ts shows and empties that cart, and delivery.ts
 // prices it. That is as far as this server goes: ordering and payment are never called.
@@ -33,8 +33,8 @@ interface Card {
 }
 
 const cardInput = {
-  category_id: z.union([z.string(), z.number()]).describe("The card's category id, from ink_search_cards."),
-  product_id: z.union([z.string(), z.number()]).describe('The card id, from ink_search_cards.'),
+  category_id: idArg.describe("The card's category id, from ink_search_cards."),
+  product_id: idArg.describe('The card id, from ink_search_cards.'),
   format: z
     .enum(FORMATS)
     .default('flat')
@@ -58,7 +58,7 @@ const cardInput = {
 const photoInput = z.object(photoFields);
 
 const signatureInput = photoInput.extend({
-  signature_id: z.union([z.string(), z.number()]).optional().describe('A saved signature, from ink_list_signatures. Use it instead of path or blobKey.'),
+  signature_id: idText.optional().describe('A saved signature, from ink_list_signatures. Use it instead of path or blobKey.'),
 });
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;

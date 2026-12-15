@@ -5,6 +5,7 @@ import {
   annotateEventTypes,
   appSettingsResponse,
   familyMeta,
+  idText,
   jsonResponse,
   messageIdeas,
   refuse,
@@ -16,12 +17,12 @@ import {
 } from './_shared.js';
 
 // The read/discover (🟢) surface, limited to endpoints CONFIRMED LIVE against
-// the owner's session and callable with base params alone (ENDPOINTS.md). Every
+// the owner's session and callable with base params alone. Every
 // tool here is a pure read: readOnlyHint, and openWorldHint because it reaches
 // the Ink Cards backend. Checkout/payment/fraud (🔴) endpoints are deliberately
 // absent — not registered, so no host setting or injected instruction can reach
 // them. Endpoints whose per-endpoint params are not yet mapped are held back
-// until a capture pass pins them, rather than exposed with guessed arguments.
+// until the app's own requests show them, rather than exposed with guessed arguments.
 const READONLY = { readOnlyHint: true, openWorldHint: true } as const;
 const viewInput = z.object({ view: viewArg() });
 
@@ -139,7 +140,7 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
         "Ink's suggested messages to write inside a card. Lists the categories that have some (Birthday, " +
         'Wedding, Sympathy, …); pass a category to get its messages grouped by theme. Read-only.',
       inputSchema: z.object({
-        category: z.string().optional().describe('A category name or id from this tool, e.g. "Birthday".'),
+        category: idText.optional().describe('A category name or id from this tool, e.g. "Birthday".'),
         view: viewArg('compact is the summary; "full" returns every message, about 40,000 characters.'),
       }),
       annotations: READONLY,

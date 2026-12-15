@@ -4,7 +4,7 @@ import type { InkClient } from '../client.js';
 import { formatOf } from '../card-design.js';
 import { contactIn, readAddressBook } from './address-book.js';
 import { readCart } from './cart.js';
-import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
+import { familyMeta, idText, jsonResponse, refuse, usd } from './_shared.js';
 
 // What the card in the cart would cost and who it would go to, and address
 // checks. `/billing/cart/info` is the one billing call this server makes, by the
@@ -75,7 +75,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
         'the Ink cart does not keep them. Put a card in the cart first with ink_prepare_card.',
       inputSchema: z.object({
         contact_ids: z
-          .array(z.string().regex(/^\d+$/))
+          .array(idText.pipe(z.string().regex(/^\d+$/)))
           .min(1)
           .max(100)
           .describe('Contact ids from ink_list_address_book. One card is priced for each.'),
@@ -171,7 +171,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
         'a missing apartment number. Ink cannot confirm addresses outside the United States. Changes nothing: to save a ' +
         'corrected address, use ink_upsert_contact.',
       inputSchema: z.object({
-        contact_id: z.string().optional().describe('Check this saved contact instead of a typed address.'),
+        contact_id: idText.optional().describe('Check this saved contact instead of a typed address.'),
         street1: z.string().optional(),
         street2: z.string().optional().describe('Apartment, suite or floor.'),
         city: z.string().optional(),

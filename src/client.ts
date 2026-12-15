@@ -307,7 +307,7 @@ export class InkClient {
     return this.withSession((cred) => {
       const body = { ...baseParams(cred, 'true'), ...params };
       // Empty query → signv2 signs "" (the install-constant POST value). The body
-      // itself is signed by nothing (recovered scheme, FINDINGS §3).
+      // itself is signed by nothing.
       const headers = this.getSigner().headers(APP, cred.uid);
       return this.send<T>('POST', path, headers, body, credPairs(cred));
     });
@@ -527,8 +527,7 @@ export class InkClient {
 
 /**
  * The response envelope reports failure as HTTP 200 with `success:false` (or a
- * `result` other than "ok"), so status alone is not enough — this is the check
- * the handoff calls out (ENDPOINTS: "check success/result, not just status").
+ * `result` other than "ok"), so a 200 alone does not mean the call worked.
  */
 function assertEnvelopeOk(
   json: unknown,

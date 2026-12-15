@@ -251,6 +251,14 @@ describe('color and signature', () => {
     await h.close();
   });
 
+  it('takes one confirmation for a signature id given as a number, then as text', async () => {
+    const { h, sent } = await open({ bare: true });
+    const { confirmToken } = await confirmPreview(h, 'ink_prepare_card', { ...CARD, signature: { signature_id: 5 } });
+    await h.callTool('ink_prepare_card', { ...CARD, category_id: '3', signature: { signature_id: '5' }, confirmToken });
+    expect(sent('/cart')).toHaveLength(1);
+    await h.close();
+  });
+
   it.each([
     ['an unknown saved signature', { signature_id: 6 }, /no saved signature with id 6/],
     ['a saved signature and a picture together', { signature_id: 5, path: 'sign.png' }, /both a saved signature/],
