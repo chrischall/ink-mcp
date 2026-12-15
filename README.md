@@ -71,6 +71,8 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_get_card` | One card design by category_id + product_id. |
 | `ink_preview_message` | See a message on a card as Ink renders it, at the size Ink shrinks it to, and whether it fits. Lists the photo slots to fill. Changes nothing. |
 | `ink_prepare_card` | Put a finished card (design, message, photos) in the Ink cart, replacing what is there. Returns a picture of every side. Confirm-gated. |
+| `ink_get_cart` | Show the cards in the Ink cart: message, format, price and a picture of every side. The Ink app has no screen for this. |
+| `ink_remove_from_cart` | Take a card out of the cart. Confirm-gated. |
 | `ink_upload_slots` | Hosted connector: get a signed URL to upload a photo to, for `ink_prepare_card`. |
 | `ink_upsert_contact` | Create a saved contact (needs name, street, city and postal code), or update one and keep every field you leave out. Confirm-gated (preview → confirm). |
 | `ink_delete_contact` | Delete a saved contact with its occasions and groups. Cannot be undone. Confirm-gated. |
@@ -79,13 +81,14 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_add_contact_to_group` | Add a contact to a group such as Family or Friends. Confirm-gated. |
 | `ink_remove_contact_from_group` | Take a contact out of a group. Confirm-gated. |
 
-All reads offer `view: "compact"` (default) and `view: "full"`. The seven confirm-gated tools are the only writes: six change the address book, and `ink_prepare_card` fills the cart. Checkout/payment/fraud endpoints are intentionally excluded.
+All reads offer `view: "compact"` (default) and `view: "full"`. The eight confirm-gated tools are the only writes: six change the address book, and `ink_prepare_card` and `ink_remove_from_cart` change the cart. Checkout/payment/fraud endpoints are intentionally excluded.
 
 ### Making a card
 
 1. Find a design with `ink_search_cards`.
 2. Agree the wording with `ink_preview_message`. `format` is `flat` (message on the back), `folded` (message inside) or `classic` (postcard style).
 3. `ink_prepare_card` uploads the photos, has Ink draw every side, and adds the card to your cart only if Ink can draw it.
+4. `ink_get_cart` shows the cart at any time, and `ink_remove_from_cart` takes a card out.
 
 Photos are JPEG or PNG, up to 25 MB. On a local install, put them in `INK_UPLOAD_DIR`; on a hosted one, use `ink_upload_slots`. Each is cropped evenly to fill its slot.
 

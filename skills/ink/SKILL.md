@@ -1,6 +1,6 @@
 ---
 name: ink
-description: This skill should be used when the user asks about Ink Cards (Sincerely / PlanetArt greeting-card app) on their own account. Triggers on phrases like "Ink Cards", "my Ink categories", "what cards can I send", "browse Ink Cards", "make an Ink card", "preview my card message", "Ink card catalog", "Ink event types". Read/prepare only — this connector can fill the Ink cart but never checks out, pays, or ships.
+description: This skill should be used when the user asks about Ink Cards (Sincerely / PlanetArt greeting-card app) on their own account. Triggers on phrases like "Ink Cards", "my Ink categories", "what cards can I send", "browse Ink Cards", "make an Ink card", "preview my card message", "show my Ink cart", "Ink card catalog", "Ink event types". Read/prepare only — this connector can fill the Ink cart but never checks out, pays, or ships.
 ---
 
 # ink-mcp
@@ -94,10 +94,11 @@ Those are all read-only. Canceled orders appear in `ink_list_orders` only with `
 1. `ink_search_cards` — pick a design; keep its category id and card id.
 2. `ink_preview_message` — show the user the picture it returns and settle the wording. `fits: false` means Ink would cut off the end. `photo_slots` lists the slots in the order `photos` must follow, which often differs from the layout. Read-only.
 3. `ink_prepare_card` — one photo per front slot, plus an optional `inside_photo` on a folded card. It replaces whatever is in the cart, and the confirmation names what that is. Show the user the pictures it returns, which Ink draws from the same data as the cart.
+4. `ink_get_cart` — show the cart later. It returns the details and Ink's picture of every side; pass `pictures: false` for the details only. `ink_remove_from_cart` takes a card out.
 
 Photos: on a local install pass `path`, a file in `INK_UPLOAD_DIR`. On the hosted connector call `ink_upload_slots`, have the photo PUT to the URL, and pass its `blobKey`. Upload only a photo the user chose.
 
-Tell the user before they start: **the card stops in the cart.** Nothing here can order it, and the Ink app does not show this cart. If they want to send the card, they make it in the app with the wording you settled. If the result has `front_text_left_blank`, say that those fields will print empty.
+Tell the user before they start: **the card stops in the cart.** Nothing here can order it, and the Ink app does not show this cart; only `ink_get_cart` does. If they want to send the card, they make it in the app with the wording you settled. If the result has `front_text_left_blank`, say that those fields will print empty.
 
 ## Changing the address book
 
@@ -113,11 +114,11 @@ Each read takes `view`: the default `compact` drops image and media URLs (and, f
 <!-- fleet:context-groups -->
 ## In context groups
 
-Ink Cards is a member of the **family** group (mcp-host context groups): 26 of 27 tools carry `_meta.mint`; `ink_healthcheck` carries none.
+Ink Cards is a member of the **family** group (mcp-host context groups): 28 of 29 tools carry `_meta.mint`; `ink_healthcheck` carries none.
 
 - Nothing here answers **what's new** or **what's due** or **what's on**.
 - Every other hinted tool, by intent:
   - **other:** `ink_begin`, `ink_login`
-  - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`, `ink_list_message_ideas`, `ink_get_account`, `ink_list_address_book`, `ink_get_contact`, `ink_list_occasions`, `ink_list_orders`, `ink_get_order`, `ink_search_cards`, `ink_get_card`, `ink_preview_message`
-  - **change:** `ink_upsert_contact`, `ink_delete_contact`, `ink_upsert_occasion`, `ink_delete_occasion`, `ink_add_contact_to_group`, `ink_remove_contact_from_group`, `ink_prepare_card`, `ink_upload_slots`
+  - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`, `ink_list_message_ideas`, `ink_get_account`, `ink_list_address_book`, `ink_get_contact`, `ink_list_occasions`, `ink_list_orders`, `ink_get_order`, `ink_search_cards`, `ink_get_card`, `ink_preview_message`, `ink_get_cart`
+  - **change:** `ink_upsert_contact`, `ink_delete_contact`, `ink_upsert_occasion`, `ink_delete_occasion`, `ink_add_contact_to_group`, `ink_remove_contact_from_group`, `ink_prepare_card`, `ink_remove_from_cart`, `ink_upload_slots`
 <!-- /fleet:context-groups -->

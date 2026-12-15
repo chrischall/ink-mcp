@@ -40,6 +40,8 @@ const REGISTERED = [
   'ink_remove_contact_from_group',
   'ink_preview_message',
   'ink_prepare_card',
+  'ink_get_cart',
+  'ink_remove_from_cart',
   'ink_upload_slots',
 ];
 

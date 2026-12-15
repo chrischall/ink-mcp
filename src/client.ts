@@ -23,7 +23,7 @@ import {
   LOGIN_FROM,
   LOGIN_IS_APP,
   LOGIN_PLATFORM,
-  PREVIEW_HOST,
+  IMAGE_HOSTS,
   baseParams,
   assertInkUrl,
   VERSION_NUMBER,
@@ -117,7 +117,7 @@ function encodeQuery(params: Record<string, string>): string {
 
 // A photo can be 25 MB, so an upload gets this many times the request timeout.
 const UPLOAD_TIMEOUT_FACTOR = 4;
-const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 
 const REDACT_FIELDS: ReadonlyArray<[keyof InkCredential, string]> = [
   ['sessionKey', '<session_key>'],
@@ -278,11 +278,20 @@ export class InkClient {
 
   /** A signed GET: base + endpoint params go in the query, signed by `signv2`. */
   async get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+    return this.query('GET', path, params);
+  }
+
+  /** A signed DELETE, built exactly like a GET. */
+  async delete<T>(path: string, params: Record<string, string>): Promise<T> {
+    return this.query('DELETE', path, params);
+  }
+
+  private async query<T>(method: 'GET' | 'DELETE', path: string, params: Record<string, string>): Promise<T> {
     return this.withSession((cred) => {
       const all = { ...baseParams(cred, '1'), ...params };
       const query = encodeQuery(all);
       const headers = this.getSigner().headers(APP, cred.uid, query);
-      return this.send<T>('GET', `${path}?${query}`, headers, undefined, credPairs(cred));
+      return this.send<T>(method, `${path}?${query}`, headers, undefined, credPairs(cred));
     });
   }
 
@@ -319,16 +328,16 @@ export class InkClient {
     return String(reply.id);
   }
 
-  /** Download a card preview Ink rendered, as base64. Only from Ink's preview host, and sent no credentials. */
-  async previewImage(url: string): Promise<string> {
-    assertAllowedUrl(url, { allowHosts: [PREVIEW_HOST] });
+  /** Download a card preview or an uploaded photo. Only from Ink's image hosts, and sent no credentials. */
+  async downloadImage(url: string): Promise<Buffer> {
+    assertAllowedUrl(url, { allowHosts: IMAGE_HOSTS });
     const { ok, status, body } = await fetchBounded(
       url,
       { redirect: 'error' },
-      { read: 'bytes', maxBytes: MAX_PREVIEW_BYTES, timeoutMs: getRequestTimeoutMs(), service: 'Ink Cards preview' },
+      { read: 'bytes', maxBytes: MAX_IMAGE_BYTES, timeoutMs: getRequestTimeoutMs(), service: 'Ink Cards images' },
     );
-    if (!ok) throw new McpToolError(`ink-mcp: could not download the card preview (HTTP ${status}).`, { hint: 'Try again.' });
-    return Buffer.from(body).toString('base64');
+    if (!ok) throw new McpToolError(`ink-mcp: could not download a picture from Ink (HTTP ${status}).`, { hint: 'Try again.' });
+    return Buffer.from(body);
   }
 
   /**
@@ -429,7 +438,7 @@ export class InkClient {
   }
 
   private async send<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     pathAndQuery: string,
     signed: SignedHeaders,
     body: unknown,
