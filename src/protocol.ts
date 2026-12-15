@@ -11,8 +11,8 @@ export const BASE_URL = 'https://api-us.freeprintscards.com';
 
 const ALLOWED_HOST = new URL(BASE_URL).host;
 
-/** Where Ink puts the card previews it renders. Read without credentials. */
-export const PREVIEW_HOST = 'd49tagntq5l38.cloudfront.net';
+/** Where Ink keeps the card previews it renders, and uploaded photos. Read without credentials. */
+export const IMAGE_HOSTS = ['d49tagntq5l38.cloudfront.net', 'preview-us.freeprintsgifts.com'];
 
 /** The app identifier the signer and the base params agree on. */
 export const APP = 'ink_ios';

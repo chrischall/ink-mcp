@@ -80,6 +80,15 @@ export interface PlacedPhoto {
   height: number;
 }
 
+/** The format of a cart item, from its template name; undefined for one this server cannot build. */
+export function formatOf(template: unknown): Format | undefined {
+  const name = String(template);
+  if (name === 'ink_classic') return 'classic';
+  if (name.startsWith('ink_premium_')) return 'flat';
+  if (name.startsWith('ink_folded_')) return 'folded';
+  return undefined;
+}
+
 function cannotBuild(why: string): McpToolError {
   return new McpToolError(`ink-mcp: cannot build this card: ${why}.`, {
     hint: 'Try another format or card, or make this one in the Ink app.',
@@ -312,7 +321,7 @@ export function placePhoto(slot: Layer, photo: PlacedPhoto): Layer {
 const emptySlot = (slot: Layer): Layer => ({ ...slot, brightness: '100', contrast: '100', is_transparent: 0 });
 
 /** The `file_data` string for the cart and the preview. */
-export function buildFileData(design: Design, front: PlacedPhoto[], inside: PlacedPhoto | undefined): string {
+export function buildFileData(design: Design, front: ReadonlyArray<PlacedPhoto | undefined>, inside: PlacedPhoto | undefined): string {
   const template = design.sides.map((side, i) => {
     if (!side.photo_objects) return side;
     const photos = i === 0 ? front : [inside];

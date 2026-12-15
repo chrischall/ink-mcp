@@ -29,6 +29,7 @@ interface Fake {
   lost?: boolean;
   brokenPreview?: boolean;
   emptyPreview?: boolean;
+  sticky?: boolean;
 }
 
 /** A stand-in for Ink that records every call in order. */
@@ -63,7 +64,18 @@ function fakeInk(o: Fake = {}) {
       calls.push({ path: `upload ${p.fileName}` });
       return `id-${p.fileName}`;
     }),
-    previewImage: vi.fn(async (url: string) => Buffer.from(url).toString('base64')),
+    async delete(path: string, params: Record<string, string>) {
+      calls.push({ path: `DELETE ${path}`, body: params });
+      if (!o.sticky) cart = [];
+      return {};
+    },
+    async downloadImage(url: string) {
+      // As Ink does: only the original keeps the EXIF orientation.
+      if (url.endsWith('.0.0.0.jpg')) return jpeg(1600, 900, 6);
+      if (url.endsWith('.0.0.0.png')) return Buffer.from(png(900, 1600).split(',')[1]!, 'base64');
+      if (url.endsWith('.jpg')) return jpeg(1680, 945);
+      return Buffer.from(url);
+    },
   };
   return { client, calls, sent: (path: string) => calls.filter((c) => c.path === path) };
 }
@@ -197,6 +209,88 @@ describe('ink_prepare_card', () => {
     expect(r.isError).toBe(true);
     expect(textOf(r as never)).toMatch(re);
     expect(calls.some((c) => c.path === '/cart' || c.path.startsWith('upload'))).toBe(false);
+    await h.close();
+  });
+});
+
+const IN_CART = {
+  item_id: 'i1', item_type: 'cards', title: 'Breakdance Gpa', template_name: 'ink_folded_portrait', price: 450, quantity: 1,
+  subproduct_id: 12857, subproduct_category_id: 3,
+  media_areas: [
+    { placement: 'message', type: 'text', message: 'Hi\nAda' },
+    { placement: 'i_i_0', type: 'image', photo_id: 30, photo_url: 'https://photos.test/c.1680.0.0.jpg' },
+    { placement: 'front_1', type: 'image', photo_id: 20, photo_url: 'https://photos.test/b.1680.0.0.png' },
+    { placement: 'front_0', type: 'image', photo_id: 10, photo_url: 'https://photos.test/a.1680.0.0.jpg' },
+  ],
+};
+
+describe('ink_get_cart', () => {
+  const details = { item_id: 'i1', card: 'Breakdance Gpa', format: 'folded', message: 'Hi\nAda', photos: 3, quantity: 1, price_usd: 4.5 };
+
+  it('redraws the card from what is in the cart, each photo in its own slot', async () => {
+    const { h, sent, calls } = await open({ cart: [IN_CART] });
+    const r = await h.callTool('ink_get_cart', {});
+    expect(parseToolResult(r as never)).toEqual({ cards: [details], pictures: expect.any(String), note: expect.stringMatching(/Not ordered/) });
+    expect(shown(r)).toEqual(['Front', 'Inside Left', 'Inside Right'].map((s) => `https://preview.test/${s}`));
+    const sides = JSON.parse(sent('/design.uucd_preview')[0]!.body!.file_data).ucd_data.workspace_set.workspace.template;
+    const files = sides.map((s: any) => s.photo_objects?.photo_object.map((p: any) => [p.file, p.orig_w]));
+    expect(files).toEqual([[['10', 675], ['20', 675]], [['30', 675]], undefined]);
+    expect(calls.some((c) => c.path === '/cart' || c.path.startsWith('DELETE'))).toBe(false);
+    await h.close();
+  });
+
+  it('leaves the pictures out when asked', async () => {
+    const { h, calls } = await open({ cart: [IN_CART] });
+    const r = await h.callTool('ink_get_cart', { pictures: false });
+    expect(parseToolResult(r as never)).toEqual({ cards: [details], note: expect.any(String) });
+    expect(calls.map((c) => c.path)).toEqual(['GET /cart']);
+    await h.close();
+  });
+
+  it('says when the cart is empty', async () => {
+    const { h } = await open();
+    expect(parseToolResult((await h.callTool('ink_get_cart', {})) as never)).toEqual({ cards: [], note: 'The cart is empty.' });
+    await h.close();
+  });
+
+  it.each([
+    ['Ink cannot draw it', { emptyPreview: true }, {}, /could not draw/],
+    ['it is a format this server does not know', {}, { template_name: 'ink_pack' }, /cannot draw/],
+    ['a photo address has a new shape', {}, { media_areas: [{ placement: 'front_0', photo_id: 10, photo_url: 'https://photos.test/a.jpg' }] }, /could not read a photo/],
+    ['it is not a card', {}, { template_name: undefined, media_areas: undefined }, /cannot draw/],
+  ])('still lists an item when %s', async (_n, fake, change, why) => {
+    const { h } = await open({ cart: [{ ...IN_CART, ...change }], ...fake });
+    const r = await h.callTool('ink_get_cart', {});
+    expect((parseToolResult(r as never) as any).cards[0]).toMatchObject({ item_id: 'i1', no_picture: expect.stringMatching(why) });
+    expect(images(r)).toEqual([]);
+    await h.close();
+  });
+});
+
+it('draws a cart card whose photo slots are empty', async () => {
+  const { h, sent } = await open({ cart: [{ ...IN_CART, media_areas: [IN_CART.media_areas[0]] }] });
+  const r = await h.callTool('ink_get_cart', {});
+  expect((parseToolResult(r as never) as any).cards[0]).toMatchObject({ photos: 0 });
+  expect(images(r)).toHaveLength(3);
+  expect(sent('/design.uucd_preview')).toHaveLength(3);
+  await h.close();
+});
+
+describe('ink_remove_from_cart', () => {
+  it('names the card first, then removes it and checks', async () => {
+    const { h, calls } = await open({ cart: [IN_CART] });
+    expect(JSON.stringify(await confirmPreview(h, 'ink_remove_from_cart', { item_id: 'i1' }))).toContain('Remove \\"Breakdance Gpa\\" from the Ink cart');
+    expect(calls.some((c) => c.path.startsWith('DELETE'))).toBe(false);
+    const r = await callConfirmed(h, 'ink_remove_from_cart', { item_id: 'i1' });
+    expect(parseToolResult(r as never)).toEqual({ removed: true, item_id: 'i1', card: 'Breakdance Gpa', left_in_cart: 0 });
+    expect(calls.find((c) => c.path === 'DELETE /cart')!.body).toEqual({ item_id: 'i1' });
+    await h.close();
+  });
+
+  it('refuses an item that is not there, and does not claim a removal that did not happen', async () => {
+    const { h } = await open({ cart: [IN_CART], sticky: true });
+    expect(textOf((await h.callTool('ink_remove_from_cart', { item_id: 'nope' })) as never)).toMatch(/no item nope in the cart/);
+    expect(textOf((await callConfirmed(h, 'ink_remove_from_cart', { item_id: 'i1' })) as never)).toMatch(/still in the cart/);
     await h.close();
   });
 });

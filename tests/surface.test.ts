@@ -28,7 +28,7 @@ const served = () =>
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(27);
+    expect(tools).toHaveLength(29);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -39,6 +39,7 @@ describe('_meta.mint context-group hints', () => {
         'ink_get_account',
         'ink_get_app_settings',
         'ink_get_card',
+        'ink_get_cart',
         'ink_get_contact',
         'ink_get_order',
         'ink_list_address_book',
@@ -59,6 +60,7 @@ describe('_meta.mint context-group hints', () => {
         'ink_delete_occasion',
         'ink_prepare_card',
         'ink_remove_contact_from_group',
+        'ink_remove_from_cart',
         'ink_upload_slots',
         'ink_upsert_contact',
         'ink_upsert_occasion',

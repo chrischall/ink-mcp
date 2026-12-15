@@ -48,23 +48,30 @@ describe('uploadPhoto', () => {
   });
 });
 
-describe('previewImage', () => {
+it('signs a DELETE like a GET, with its parameters in the query', async () => {
+  await new InkClient().delete('/cart', { item_id: 'i1' });
+  const { url, init } = calls[0]!;
+  expect([init.method, url.pathname, url.searchParams.get('item_id'), init.body]).toEqual(['DELETE', '/cart', 'i1', undefined]);
+  expect((init.headers as Record<string, string>).signv2).toMatch(/^[0-9A-F]{64}$/);
+});
+
+describe('downloadImage', () => {
   const url = 'https://d49tagntq5l38.cloudfront.net/prod/x/front_preview.png?t=1';
 
-  it('downloads from the preview host without signing or following redirects', async () => {
+  it('downloads from an Ink image host without signing or following redirects', async () => {
     reply = () => new Response(new Uint8Array([9, 9]));
-    expect(await new InkClient().previewImage(url)).toBe(Buffer.from([9, 9]).toString('base64'));
+    expect(await new InkClient().downloadImage(url)).toEqual(Buffer.from([9, 9]));
     expect(calls[0]!.init.redirect).toBe('error');
     expect(new Headers(calls[0]!.init.headers).has('sign')).toBe(false);
   });
 
   it('reports a failed download', async () => {
     reply = () => new Response('no', { status: 403 });
-    await expect(new InkClient().previewImage(url)).rejects.toThrow(/HTTP 403/);
+    await expect(new InkClient().downloadImage(url)).rejects.toThrow(/HTTP 403/);
   });
 
   it.each(['https://evil.example/x.png', 'http://d49tagntq5l38.cloudfront.net/x.png', ''])('refuses %j', async (bad) => {
-    await expect(new InkClient().previewImage(bad)).rejects.toThrow();
+    await expect(new InkClient().downloadImage(bad)).rejects.toThrow();
     expect(calls).toEqual([]);
   });
 });
