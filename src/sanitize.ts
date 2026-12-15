@@ -48,10 +48,12 @@ const ALLOW_NAMES = new Set(
   ].map((s) => s.toLowerCase()),
 );
 
+const PAYMENT_NAMES = ['card_type', 'last_4'];
+
 // Named fields Ink sends that are sensitive but do not match the pattern below
 // (or that we want to be explicit about). Extend this, not the regex, for one-offs.
 const DENY_NAMES = new Set(
-  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id', 'auto_login_hash', 'unique_code', 'user_unique_code'].map((s) => s.toLowerCase()),
+  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id', 'auto_login_hash', 'unique_code', 'user_unique_code', ...PAYMENT_NAMES].map((s) => s.toLowerCase()),
 );
 
 // A credential-shaped name: contains key/secret/token/merchant/password/jwt/hash,
@@ -153,6 +155,31 @@ export function redactSensitiveDeep(value: unknown): unknown {
   const result = walk(value, { stripMedia: false });
   /* v8 ignore next -- stripMedia:false never drops a top-level value */
   return result === DROP ? undefined : result;
+}
+
+/**
+ * Drop only the payment fields and thread_key (at every depth, inside
+ * JSON-string values too), for the FULL order views. Unlike
+ * {@link redactSensitiveDeep} it keeps every id, and a JSON string stays a string.
+ */
+export function dropPaymentDeep(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const container = parseJsonContainer(value);
+    if (container === undefined) return value;
+    const kept = JSON.stringify(dropPaymentDeep(container));
+    return kept === JSON.stringify(container) ? value : kept;
+  }
+  if (Array.isArray(value)) return value.map(dropPaymentDeep);
+  if (value === null || typeof value !== 'object') return value;
+  const isPaymentField = (key: string) => PAYMENT_NAMES.includes(key.toLowerCase());
+  const drop = ['thread_key', ...PAYMENT_NAMES];
+  // A payment's description repeats the card type and last four digits ("Visa - 0000").
+  if (Object.keys(value).some(isPaymentField)) drop.push('description');
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !drop.includes(key.toLowerCase()))
+      .map(([key, v]) => [key, dropPaymentDeep(v)]),
+  );
 }
 
 // Transport-envelope fields: noise in a compact body. thread_key always goes;

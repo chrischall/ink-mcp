@@ -8,7 +8,7 @@ import {
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { annotateEventDate } from '../holidays.js';
-import { redactSensitiveDeep } from '../sanitize.js';
+import { dropPaymentDeep, redactSensitiveDeep } from '../sanitize.js';
 import { contactIn, readAddressBook } from './address-book.js';
 import { familyMeta, jsonResponse, refuse, today, viewArg, viewResponse } from './_shared.js';
 
@@ -140,6 +140,8 @@ function cardCompact(p: Product): Record<string, unknown> {
   };
 }
 
+const ORDER_VIEW_NOTE = 'compact (the default) is a summary; "full" returns the whole record except the card type and last four digits.';
+
 // ---- tools --------------------------------------------------------------
 
 export function registerAccountTools(server: McpServer, client: InkClient): void {
@@ -263,7 +265,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       inputSchema: z.object({
         include_canceled: z.boolean().optional().describe('Also list canceled orders.'),
         page: z.number().int().min(1).optional().describe('Page number when page_count is above 1.'),
-        view: viewArg(),
+        view: viewArg(ORDER_VIEW_NOTE),
       }),
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['orders', 'purchases', 'shipments'] }),
@@ -273,7 +275,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         ...(include_canceled ? { include_canceled: 1 } : {}),
         ...(page ? { page } : {}),
       })) ?? {};
-      if (view === 'full') return jsonResponse(data);
+      if (view === 'full') return jsonResponse(dropPaymentDeep(data));
       return viewResponse('compact', {
         order_count: data.order_count,
         order_count_canceled: data.order_count_canceled,
@@ -292,7 +294,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'print statuses, and whether it is still inside the cancellation window (can_cancel). Read-only.',
       inputSchema: z.object({
         order_id: z.union([z.string().min(1), z.number()]).describe('The order id from ink_list_orders.'),
-        view: viewArg(),
+        view: viewArg(ORDER_VIEW_NOTE),
       }),
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['order', 'tracking'] }),
@@ -308,7 +310,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         pages = Number(data?.page_count ?? 1);
       }
       if (!o) throw refuse(`no order with id ${order_id}`, 'List orders with ink_list_orders to find the id.');
-      return view === 'full' ? jsonResponse(o) : viewResponse('compact', orderCompact(o));
+      return view === 'full' ? jsonResponse(dropPaymentDeep(o)) : viewResponse('compact', orderCompact(o));
     },
   );
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { McpToolError, withCallSignal } from '@chrischall/mcp-utils';
 import { InkClient, InkApiError } from '../src/client.js';
 import { SignerKeyError } from '../src/signer.js';
 
@@ -124,6 +125,83 @@ describe('InkClient error handling', () => {
         }),
     );
     await expect(new InkClient().get('/category/list')).rejects.toThrow(/timed out after 30ms/);
+  });
+});
+
+describe('InkClient reply size', () => {
+  const MIB = 1024 * 1024;
+
+  /** A 200 whose body sends `chunk` until it is cancelled or `count` are sent. */
+  function streamed(chunk: Uint8Array, count: number, headers: Record<string, string> = {}) {
+    const seen = { sent: 0, cancelled: false };
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (seen.sent === count) return c.close();
+        seen.sent++;
+        c.enqueue(chunk);
+      },
+      cancel() {
+        seen.cancelled = true;
+      },
+    });
+    return { seen, response: new Response(body, { status: 200, headers }) };
+  }
+
+  it.each([
+    ['no content-length', {}],
+    ['a content-length that is too low', { 'content-length': '10' }],
+  ])('stops reading an oversized reply with %s, and names the endpoint', async (_, headers) => {
+    const { seen, response } = streamed(new Uint8Array(MIB).fill(32), 64, headers);
+    stubFetch(async () => response);
+    const err = await new InkClient().get('/category/list').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(McpToolError);
+    expect(err).toMatchObject({ kind: 'too_large', message: expect.stringMatching(/GET \/category\/list.*16 MiB/) });
+    expect((err as McpToolError).hint).toMatch(/may still have/);
+    expect((err as Error).message).not.toContain('uid');
+    expect(seen.cancelled).toBe(true);
+    expect(seen.sent).toBeLessThan(20);
+  });
+
+  it('reads a reply several times the size of the category list, split inside a character', async () => {
+    const text = JSON.stringify({ success: true, pad: 'é'.repeat(2 * MIB) });
+    const bytes = new TextEncoder().encode(text);
+    const cut = text.indexOf('é') + 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(bytes.slice(0, cut));
+        c.enqueue(bytes.slice(cut));
+        c.close();
+      },
+    });
+    stubFetch(async () => new Response(body));
+    const reply = await new InkClient().get<{ pad: string }>('/category/list');
+    expect(reply.pad === 'é'.repeat(2 * MIB)).toBe(true);
+  });
+
+  it('times out a reply whose body stalls, and says how to allow longer', async () => {
+    process.env.INK_REQUEST_TIMEOUT_MS = '30';
+    stubFetch(async () => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array([123])) })));
+    await expect(new InkClient().post('/hello')).rejects.toMatchObject({
+      kind: 'timeout',
+      message: 'Ink Cards API request timed out after 30ms: POST /hello',
+      hint: expect.stringContaining('INK_REQUEST_TIMEOUT_MS'),
+    });
+  });
+
+  it('stops when the caller cancels while the body is being read, with the caller\'s reason', async () => {
+    const caller = new AbortController();
+    const reason = new Error('the user cancelled');
+    stubFetch(async () => {
+      setTimeout(() => caller.abort(reason), 5);
+      return new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array([123])) }));
+    });
+    await expect(withCallSignal(caller.signal, () => new InkClient().post('/hello'))).rejects.toBe(reason);
+  });
+
+  it('reports a redirect as an error and does not follow it', async () => {
+    stubFetch(async () => new Response(null, { status: 302, headers: { location: 'https://example.com/' } }));
+    await expect(new InkClient().post('/hello')).rejects.toMatchObject({ name: 'InkApiError', status: 302 });
+    expect(lastFetch!.init.redirect).toBe('manual');
   });
 });
 
