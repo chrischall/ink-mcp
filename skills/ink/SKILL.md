@@ -116,7 +116,7 @@ Six writes change the address book. Each one previews first and writes only afte
 - `ink_upsert_occasion` / `ink_delete_occasion` — add a birthday, anniversary or holiday, move one to another date with its `occasion_id`, or remove it. A holiday such as Christmas takes its date from Ink. A contact can have one birthday but several anniversaries.
 - `ink_add_contact_to_group` / `ink_remove_contact_from_group` — Friends, Family, Co-workers, Clients or Special. A contact can be in several.
 
-Each read takes `view`: the default `compact` drops image and media URLs (and, for the account reads, projects a summary), and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` and `ink_get_account` leave out keys, secrets, tokens and user IDs in both views.
+Each read takes `view`: the default `compact` drops image and media URLs (and, for the account reads, projects a summary), and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` and `ink_get_account` leave out keys, secrets, tokens and user IDs in both views, and the order reads leave out the card type and last four digits.
 
 <!-- fleet:context-groups -->
 ## In context groups

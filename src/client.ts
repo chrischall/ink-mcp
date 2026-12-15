@@ -1,5 +1,7 @@
 import {
   McpToolError,
+  RequestTimeoutError,
+  ResponseTooLargeError,
   assertAllowedUrl,
   assertNotEdgeBlocked,
   describeTransportFailure,
@@ -8,7 +10,6 @@ import {
   parseJsonBody,
   redactValues,
   truncateErrorMessage,
-  withAmbientCancellation,
 } from '@chrischall/mcp-utils';
 import type { SyncStatePersistence } from '@chrischall/mcp-utils/session';
 import { createHash, randomUUID } from 'node:crypto';
@@ -119,6 +120,8 @@ function encodeQuery(params: Record<string, string>): string {
 // A photo can be 25 MB, so an upload gets this many times the request timeout.
 const UPLOAD_TIMEOUT_FACTOR = 4;
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+// The largest known reply, /category/list, is under 1 MiB.
+const MAX_REPLY_MIB = 16;
 
 const REDACT_FIELDS: ReadonlyArray<[keyof InkCredential, string]> = [
   ['sessionKey', '<session_key>'],
@@ -472,20 +475,19 @@ export class InkClient {
     }
 
     const timeoutMs = getRequestTimeoutMs() * (opts.timeoutFactor ?? 1);
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), timeoutMs);
-    const signal = withAmbientCancellation(ac.signal)!;
     const endpoint = pathAndQuery.split('?')[0]!;
     const where = { service: 'Ink Cards', method, path: endpoint };
     try {
-      const response = await fetch(url, {
-        method,
-        headers,
-        signal,
-        redirect: 'manual', // a 3xx is an error: following it would send the body and credentials on
-        ...(payload !== undefined ? { body: payload } : {}),
-      });
-      const text = await response.text();
+      const { res: response, body: text } = await fetchBounded(
+        url,
+        {
+          method,
+          headers,
+          redirect: 'manual', // a 3xx is an error: following it would send the body and credentials on
+          ...(payload !== undefined ? { body: payload } : {}),
+        },
+        { maxBytes: MAX_REPLY_MIB * 1024 * 1024, timeoutMs },
+      );
       if (debug) {
         console.error(`[ink-debug] ← ${response.status} ${response.statusText}`);
       }
@@ -506,15 +508,19 @@ export class InkClient {
       if (opts.assertOk !== false) assertEnvelopeOk(json, method, endpoint, redactPairs);
       return json as T;
     } catch (err) {
-      if (ac.signal.aborted) {
+      if (err instanceof RequestTimeoutError) {
         throw new McpToolError(`Ink Cards API request timed out after ${timeoutMs}ms: ${method} ${endpoint}`, {
           kind: 'timeout',
           hint: 'Try again, or raise INK_REQUEST_TIMEOUT_MS.',
         });
       }
+      if (err instanceof ResponseTooLargeError) {
+        throw new McpToolError(`Ink Cards API reply to ${method} ${endpoint} is larger than the ${MAX_REPLY_MIB} MiB limit.`, {
+          kind: 'too_large',
+          hint: 'The reply was not read. A change may still have been made, so check before trying it again.',
+        });
+      }
       throw describeTransportFailure(err, url, 'Ink Cards') ?? err;
-    } finally {
-      clearTimeout(timer);
     }
   }
 }

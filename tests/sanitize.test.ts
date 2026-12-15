@@ -4,6 +4,7 @@ import {
   isMediaUrl,
   sanitizeDeep,
   redactSensitiveDeep,
+  dropPaymentDeep,
   stripEnvelope,
 } from '../src/sanitize.js';
 
@@ -141,6 +142,38 @@ describe('redactSensitiveDeep (full app-settings view)', () => {
       logo_url: 'https://cdn.example.com/logo.png',
       drawer_shop_ui: { banner: 'https://cdn.x/b.jpg' },
     });
+  });
+});
+
+describe('dropPaymentDeep (full order views)', () => {
+  it('drops the payment fields and thread_key at every depth, and the description that repeats them', () => {
+    const payment = { method: 'Card', Card_Type: 'Visa', last_4: '4242', description: 'Visa - 4242' };
+    expect(dropPaymentDeep({ thread_key: 'T', orders: [{ description: 'A card', details: { payment } }] })).toEqual({
+      orders: [{ description: 'A card', details: { payment: { method: 'Card' } } }],
+    });
+  });
+
+  it('keeps every id, media URL, key-like name and empty value', () => {
+    const data = { user_id: 1, photo_id: 2, merchant_key: 'k', url: 'https://cdn.x/a.jpg', none: null, list: [], on: false };
+    expect(dropPaymentDeep(data)).toEqual(data);
+  });
+
+  it('reaches inside JSON strings, nested ones too, and leaves them strings', () => {
+    const inner = JSON.stringify({ last_4: '4242', item_id: 3 });
+    expect(dropPaymentDeep({ a: JSON.stringify([{ inner }]) })).toEqual({
+      a: JSON.stringify([{ inner: JSON.stringify({ item_id: 3 }) }]),
+    });
+  });
+
+  it('leaves a string with nothing to drop exactly as it was', () => {
+    const data = { a: '{ "item_id": 12345678901234567890 }', b: '{not json', c: 'last_4' };
+    expect(dropPaymentDeep(data)).toEqual(data);
+  });
+});
+
+describe('payment fields in the compact view', () => {
+  it('are dropped by name', () => {
+    expect(sanitizeDeep({ payment: { method: 'Card', card_type: 'Visa', last_4: '4242' } })).toEqual({ payment: { method: 'Card' } });
   });
 });
 

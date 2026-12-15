@@ -200,6 +200,39 @@ describe('full views', () => {
   });
 });
 
+describe('order payment details', () => {
+  const HIDDEN = /card_type|last_4|thread_key|4242|Visa/;
+
+  // The fixture's order, with recognizable payment values in the object and in a JSON string.
+  function ordersWithPayment(): Record<string, any> {
+    const data = structuredClone(ROUTES['/order/list']) as Record<string, any>;
+    data.thread_key = 'T';
+    const payment = { method: 'Card', card_type: 'Visa', last_4: '4242', description: 'Visa - 4242' };
+    data.orders[0].gifts_details.payment = payment;
+    data.orders[0].extra = JSON.stringify({ payment, photo_id: 9 });
+    return data;
+  }
+
+  it.each([undefined, 'full'])('are in neither order tool (view: %s)', async (view) => {
+    const routes = { '/order/list': ordersWithPayment() };
+    const order_id = String(routes['/order/list'].orders[0].order_id);
+    expect(JSON.stringify(await callWith(routes, 'ink_list_orders', { view }))).not.toMatch(HIDDEN);
+    expect(JSON.stringify(await callWith(routes, 'ink_get_order', { order_id, view }))).not.toMatch(HIDDEN);
+  });
+
+  it('are all that the full views leave out', async () => {
+    const data = ordersWithPayment();
+    const expected = structuredClone(data);
+    delete expected.thread_key;
+    expected.orders[0].extra = JSON.stringify({ payment: { method: 'Card' }, photo_id: 9 });
+    for (const o of expected.orders) if (o.gifts_details?.payment) o.gifts_details.payment = { method: 'Card' };
+    const routes = { '/order/list': data };
+    expect(await callWith(routes, 'ink_list_orders', { view: 'full' })).toEqual(expected);
+    const order_id = String(data.orders[0].order_id);
+    expect(await callWith(routes, 'ink_get_order', { order_id, view: 'full' })).toEqual(expected.orders[0]);
+  });
+});
+
 describe('defensive and fallback branches', () => {
   it('ink_get_account falls back to firstname+lastname and tolerates missing fields', async () => {
     const r = (await callWith(
