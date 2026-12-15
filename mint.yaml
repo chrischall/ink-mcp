@@ -126,5 +126,7 @@ egress:
     # The pictures Ink renders of a card (ink_preview_message, ink_prepare_card).
     # Read with a signed URL from the API; no credential is sent.
     - d49tagntq5l38.cloudfront.net
+    # Uploaded photos, read back for ink_get_cart. Also without a credential.
+    - preview-us.freeprintsgifts.com
     # Not listed: mcp-host's own blob store (MCP_BLOB_BASE_URL), which holds a
     # photo between ink_upload_slots and ink_prepare_card.

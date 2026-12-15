@@ -5,6 +5,7 @@ import {
   McpToolError,
   confirmTokenParam,
   confirmWrite,
+  messageOf as messageOfError,
 } from '@chrischall/mcp-utils';
 import { registerUploadSlotsTool } from '@chrischall/mcp-utils/export';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import type { InkClient } from '../client.js';
 import {
   FORMATS,
   buildFileData,
+  formatOf,
   isCutOff,
   placeMessage,
   readDesign,
@@ -19,13 +21,14 @@ import {
   uprightImageSize,
   type Design,
   type Format,
+  type PlacedPhoto,
   type TemplatesReply,
   type TextRender,
 } from '../card-design.js';
 import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, readPhoto } from '../photos.js';
 import { familyMeta, jsonResponse } from './_shared.js';
 
-// Previewing a card, and putting one in the Ink cart. The cart is as far as
+// Previewing a card, putting one in the Ink cart, and showing or emptying that cart. The cart is as far as
 // this server goes: pricing, delivery and payment (/billing/…) are never called.
 
 interface Card {
@@ -39,6 +42,9 @@ interface CartItem {
   template_name?: unknown;
   price?: unknown;
   quantity?: unknown;
+  subproduct_id?: unknown;
+  subproduct_category_id?: unknown;
+  media_areas?: Array<{ placement?: unknown; message?: unknown; photo_id?: unknown; photo_url?: unknown }>;
 }
 
 const cardInput = {
@@ -77,12 +83,16 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     if (!found) {
       throw refuse(`no card ${productId} in category ${categoryId}`, 'Find both ids with ink_search_cards; a card lives under one category.');
     }
+    return { card: { id: productId, name: String(found.name) }, design: await loadDesign(categoryId, productId, format) };
+  }
+
+  async function loadDesign(categoryId: string, productId: string, format: Format): Promise<Design> {
     const reply = await client.post<TemplatesReply>('/design.uucd_templates', {
       id: productId,
       subproduct_id: productId,
       category_id: categoryId,
     });
-    return { card: { id: productId, name: String(found.name) }, design: readDesign(reply, format) };
+    return readDesign(reply, format);
   }
 
   async function renderMessage(design: Design, message: string): Promise<{ render: TextRender; fits: boolean }> {
@@ -91,7 +101,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
   }
 
   /** A picture of one side, drawn by Ink from the exact data the cart would get. Throws if Ink cannot. */
-  async function drawSide(card: Card, design: Design, fileData: string, caption: string) {
+  async function drawSide(card: Pick<Card, 'id'>, design: Design, fileData: string, caption: string) {
     const reply = await client.post<{ preview_url?: unknown }>('/design.uucd_preview', {
       id: card.id,
       subproduct_id: card.id,
@@ -100,9 +110,42 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       side: caption,
     });
     if (typeof reply?.preview_url !== 'string') {
-      throw refuse(`Ink could not draw the "${caption}" side of this card`, 'Nothing was added to the cart. Try again, or pick another card.');
+      throw refuse(`Ink could not draw the "${caption}" side of this card`, 'Try again, or pick another card.');
     }
-    return { type: 'image' as const, data: await client.previewImage(reply.preview_url), mimeType: 'image/png' };
+    return { type: 'image' as const, data: (await client.downloadImage(reply.preview_url)).toString('base64'), mimeType: 'image/png' };
+  }
+
+  async function drawAllSides(card: Pick<Card, 'id'>, design: Design, fileData: string) {
+    const pictures = [];
+    for (const side of design.sides) pictures.push(await drawSide(card, design, fileData, side.caption));
+    return pictures;
+  }
+
+  /**
+   * Draw a card that is already in the cart. The cart does not return the
+   * design it was sent, but it does return the card, the format, the message
+   * and which photo is in which slot, and that is all this server puts in one.
+   */
+  async function drawCartItem(item: CartItem) {
+    const format = formatOf(item.template_name);
+    if (!format) throw refuse('cannot draw this kind of item', 'Only flat, folded and classic cards can be drawn.');
+    const card = { id: String(item.subproduct_id) };
+    const design = await loadDesign(String(item.subproduct_category_id), card.id, format);
+    const message = messageOf(item);
+    const { render } = await renderMessage(design, message);
+    const photoAt = async (placement: string): Promise<PlacedPhoto | undefined> => {
+      const area = item.media_areas?.find((a) => a.placement === placement);
+      if (!area?.photo_id) return undefined;
+      // The size Ink links to has lost its EXIF orientation; the original (size 0) keeps it.
+      const original = String(area.photo_url).replace(/\.\d+\.\d+\.\d+\.(\w+)$/, '.0.0.0.$1');
+      if (!/\.0\.0\.0\.\w+$/.test(original)) throw refuse('could not read a photo on this card', 'The card itself is still in the cart.');
+      const bytes = await client.downloadImage(original);
+      return { id: String(area.photo_id), ...uprightImageSize(bytes) };
+    };
+    const front = [];
+    for (const i of design.photoSlots.keys()) front.push(await photoAt(`front_${i}`)); // one at a time: originals are large
+    const placed = placeMessage(design, message, render);
+    return drawAllSides(card, placed, buildFileData(placed, front, await photoAt('i_i_0')));
   }
 
   const describe = (card: Card, design: Design, format: Format) => ({
@@ -150,7 +193,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         'Put a finished card (design, message and photos) in the Ink Cards cart. It stops there: it does not choose ' +
         'recipients, order or pay, and nothing in this server can. It replaces whatever is in the cart. ' +
         'Photos are uploaded to Ink only after confirmation. Returns a picture of every side. ' +
-        'The Ink app does not show this cart, so tell the user they cannot check out from there. ' +
+        'The Ink app does not show this cart (ink_get_cart does), so tell the user they cannot check out from there. ' +
         'Run ink_preview_message first to agree the wording. ' +
         `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`,
       inputSchema: z.object({
@@ -219,8 +262,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       // Ink's cart accepts broken designs, so the card has to render before it is sent.
       const placed = placeMessage(design, message, render);
       const fileData = buildFileData(placed, front, inside);
-      const pictures = [];
-      for (const side of placed.sides) pictures.push(await drawSide(card, design, fileData, side.caption));
+      const pictures = await drawAllSides(card, placed, fileData);
 
       const text = placed.messageSide.text_objects!.text_object[0]!;
       const added = await client.post<{ item_id?: unknown }>('/cart', {
@@ -267,9 +309,88 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         item_id: item.item_id,
         ...describe(card, design, format),
         price_usd: Number(item.price) / 100,
-        next: 'Not ordered. The Ink app does not show this cart and this server cannot check out.',
+        next: NOT_ORDERED,
       });
       return { ...result, content: [...result.content, ...pictures] };
+    },
+  );
+
+  server.registerTool(
+    'ink_get_cart',
+    {
+      description:
+        'Show what is in the Ink Cards cart: each card with its message, format and price, and a picture of every side. ' +
+        'The Ink app has no screen for this cart, so this is the way to see it. Read-only.',
+      inputSchema: z.object({
+        pictures: z.boolean().default(true).describe('false returns the details only, which is faster.'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: familyMeta('lookup', { aliases: ['show cart', 'view cart', 'what is in my cart'] }),
+    },
+    async ({ pictures }) => {
+      const items = await readCart(client);
+      if (items.length === 0) return jsonResponse({ cards: [], note: 'The cart is empty.' });
+      const drawn = [];
+      const cards = [];
+      for (const item of items) {
+        const card = describeCartItem(item);
+        if (!pictures) {
+          cards.push(card);
+          continue;
+        }
+        try {
+          drawn.push(...(await drawCartItem(item)));
+          cards.push(card);
+        } catch (err) {
+          cards.push({ ...card, no_picture: messageOfError(err) });
+        }
+      }
+      const result = jsonResponse({
+        cards,
+        ...(drawn.length > 0
+          ? {
+              pictures:
+                'Drawn by Ink from what the cart holds, one per side. A card made in the Ink app may ' +
+                'differ: its own photo crops, color and signature are not in the cart reply.',
+            }
+          : {}),
+        note: NOT_ORDERED,
+      });
+      return { ...result, content: [...result.content, ...drawn] };
+    },
+  );
+
+  server.registerTool(
+    'ink_remove_from_cart',
+    {
+      description:
+        'Take a card out of the Ink Cards cart. The card cannot be restored, only prepared again. ' +
+        `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`,
+      inputSchema: z.object({
+        item_id: z.string().min(1).describe('The item_id from ink_get_cart.'),
+        confirmToken: confirmTokenParam,
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+      _meta: familyMeta('change', { aliases: ['empty cart', 'clear cart', 'delete from cart'] }),
+    },
+    async ({ item_id, confirmToken }, ctx) => {
+      const inCart = (items: CartItem[]) => items.find((i) => String(i.item_id) === item_id);
+      const item = inCart(await readCart(client));
+      if (!item) throw refuse(`no item ${item_id} in the cart`, 'ink_get_cart lists what is there.');
+      const gate = await confirmWrite(ctx, {
+        tool: 'ink_remove_from_cart',
+        action: 'ink.cart.remove',
+        summary: `Remove "${item.title}" from the Ink cart`,
+        account: undefined,
+        target: item_id,
+        request: { method: 'DELETE', path: '/cart', query: { item_id } },
+        confirmToken,
+      });
+      if (gate) return gate;
+      await client.delete('/cart', { item_id });
+      const left = await readCart(client);
+      if (inCart(left)) throw refuse('Ink said it removed the card, but it is still in the cart', 'Try again.');
+      return jsonResponse({ removed: true, item_id, card: item.title, left_in_cart: left.length });
     },
   );
 
@@ -282,6 +403,21 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     _meta: familyMeta('change', { aliases: ['upload photo'] }),
   });
 }
+
+const NOT_ORDERED = 'Not ordered. The Ink app does not show this cart and this server cannot check out.';
+
+const messageOf = (item: CartItem): string =>
+  String(item.media_areas?.find((a) => a.placement === 'message')?.message ?? '');
+
+const describeCartItem = (item: CartItem) => ({
+  item_id: item.item_id,
+  card: item.title,
+  format: formatOf(item.template_name) ?? item.template_name,
+  message: messageOf(item),
+  photos: (item.media_areas ?? []).filter((a) => a.photo_id).length,
+  quantity: item.quantity,
+  price_usd: Number(item.price) / 100,
+});
 
 async function readCart(client: InkClient): Promise<CartItem[]> {
   return (await client.get<{ items?: CartItem[] }>('/cart'))?.items ?? [];

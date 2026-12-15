@@ -289,6 +289,14 @@
       "description": "Put a finished card (design, message, photos) in the Ink cart (confirm-gated; never orders or pays)"
     },
     {
+      "name": "ink_get_cart",
+      "description": "Show the cards in the Ink cart, with a picture of every side (read-only)"
+    },
+    {
+      "name": "ink_remove_from_cart",
+      "description": "Take a card out of the Ink cart (confirm-gated)"
+    },
+    {
       "name": "ink_upload_slots",
       "description": "Get a signed URL to upload a photo for a card on the hosted connector"
     }

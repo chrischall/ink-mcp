@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildFileData,
+  formatOf,
   isCutOff,
   placeMessage,
   placePhoto,
@@ -171,4 +172,13 @@ it('buildFileData fills the front and inside slots, and marks empty ones', () =>
   expect(full[1].photo_objects.photo_object[0].file).toBe('c');
   const empty = sides(buildFileData(d, [], undefined));
   expect(empty[1].photo_objects.photo_object[0]).toMatchObject({ file: '', brightness: '100', is_transparent: 0 });
+});
+
+it.each([
+  ['ink_premium_portrait', 'flat'],
+  ['ink_folded_landscape', 'folded'],
+  ['ink_classic', 'classic'],
+  ['ink_pack', undefined],
+])('knows the format of %s', (template, format) => {
+  expect(formatOf(template)).toBe(format);
 });

@@ -65,7 +65,10 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - **`template` is checked**; an unknown name is a 500. Valid: `ink_premium_` and `ink_folded_` + `portrait`/`landscape`, and plain `ink_classic`.
 - **Ink cuts off a long message without saying so.** It shrinks the text through `auto_size_setting`, then drops what is left at the smallest size. `isCutOff` compares with a render that has no height limit.
 - **`POST /photo` returns the stored size but Ink prints by EXIF orientation**, so `uprightImageSize` reads the file itself.
-- **`POST /cart` sends `clear_cart: true`**, as the app does, so it replaces the cart. The cart belongs to the account, not the device. `DELETE /cart` with a signed `item_id` query removes an item (not registered).
+- **`POST /cart` sends `clear_cart: true`**, as the app does, so it replaces the cart. The cart belongs to the account, not the device. `clear_cart: false` replaced it too, so the cart holds one card.
+- **`GET /cart` does not return `file_data`.** `ink_get_cart` rebuilds it from the message, the template and each photo's `placement` (`front_<n>`, `i_i_0`). Read a photo's size from the original (`.0.0.0.jpg` or `.png`): the `.1680.0.0` copy that the reply links to has lost its EXIF orientation. A card from the app may have crops, colors or a signature that the reply leaves out.
+- **`DELETE /cart` takes `item_id` in the signed query**; an unknown one is a 400.
+- **`POST /photo` calls some valid JPEGs "corrupted"**: smooth generated gradients, at any size or encoding, while noisy images pass. Use a detailed image for tests.
 - **The app never shows the server cart**: no cart screen, and no cart request at launch with a card waiting. Its drafts are only on the device.
 - **`ucd_config` includes an `authToken`.** Never return that reply.
 - **`POST /billing/cart/info` prices the cart.** It is under `/billing`, so treat it as checkout unless the owner decides otherwise.
