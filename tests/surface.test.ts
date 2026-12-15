@@ -2,31 +2,21 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import {
-  createTestHarness,
-  expectMintHintContract,
-  listRegisteredTools,
-  mintHintReport,
-  parseToolResult,
-} from '@chrischall/mcp-utils/test';
+import { runMcp } from '@chrischall/mcp-utils';
+import { annotationProblems, expectMintHintContract, listRegisteredTools, mintHintReport, parseToolResult } from '@chrischall/mcp-utils/test';
 import type { InkClient } from '../src/client.js';
-import { registerAuthTools } from '../src/tools/auth.js';
 import { registerCatalogTools } from '../src/tools/catalog.js';
-import { registerAccountTools } from '../src/tools/account.js';
-import { registerContactTools } from '../src/tools/contacts.js';
-import { registerCardTools } from '../src/tools/cards.js';
-import { registerCartTools } from '../src/tools/cart.js';
-import { registerSignatureTools } from '../src/tools/signatures.js';
-import { registerDeliveryTools } from '../src/tools/delivery.js';
-import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
+import { callTool } from './_sign-in.js';
 
-const none = {} as InkClient;
-const served = () =>
-  listRegisteredTools(
-    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools, registerCartTools, registerSignatureTools, registerDeliveryTools].map(
-      (r) => (s) => r(s, none),
-    ),
-  );
+// The tools src/index.ts itself hands to runMcp, so a new one cannot be left out here.
+vi.mock('@chrischall/mcp-utils', async (original) => ({ ...(await original<object>()), runMcp: vi.fn() }));
+await import('../src/index.js');
+const { tools: registrars } = vi.mocked(runMcp<InkClient>).mock.calls[0]![0];
+const served = () => listRegisteredTools(registrars.map((register) => (s) => register(s, {} as InkClient)));
+
+it('every served tool has complete, consistent annotations', async () => {
+  expect(annotationProblems(await served())).toEqual([]);
+});
 
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
@@ -82,7 +72,7 @@ describe('_meta.mint context-group hints', () => {
 
 describe('the catalog view', () => {
   const payload = { success: true, rows: [{ id: 7, name: 'Birthday', img: 'https://cdn.example.com/a.jpg' }] };
-  const client = { get: vi.fn(async () => payload), post: vi.fn(async () => payload) } as unknown as InkClient;
+  const client = { get: vi.fn(async () => payload), post: vi.fn(async () => payload) };
 
   it.each([
     'ink_list_categories',
@@ -92,18 +82,16 @@ describe('the catalog view', () => {
     'ink_list_event_types',
     'ink_list_group_types',
   ])('%s drops image URLs by default and returns everything for view: full', async (tool) => {
-    const h = await createTestHarness((s) => registerCatalogTools(s, client));
-    const compact = await h.callTool(tool);
+    const compact = await callTool(registerCatalogTools, client, tool);
     // compact strips the success envelope (bug #2) and media URLs (bug #1).
     expect(parseToolResult(compact)).toMatchObject({ rows: [{ id: 7, name: 'Birthday' }] });
     expect(JSON.stringify(parseToolResult(compact))).not.toContain('success');
     expect(JSON.stringify(compact)).not.toContain('cdn.example.com');
     // full is untouched for ordinary reads; app settings is never guaranteed
     // byte-identical (it is always redacted), so assert it still carries the URL.
-    const full = parseToolResult(await h.callTool(tool, { view: 'full' }));
+    const full = parseToolResult(await callTool(registerCatalogTools, client, tool, { view: 'full' }));
     if (tool === 'ink_get_app_settings') expect(JSON.stringify(full)).toContain('cdn.example.com');
     else expect(full).toEqual(payload);
-    await h.close();
   });
 });
 
@@ -123,13 +111,8 @@ describe('ink_list_categories in compact view', () => {
     pill_option_map: [{ id: 1, title: 'Humor', products: Array(500).fill({ subproduct_id: 8017 }) }],
     ...over,
   });
-  const list = async (payload: unknown, args = {}) => {
-    const client = { get: async () => payload } as unknown as InkClient;
-    const h = await createTestHarness((s) => registerCatalogTools(s, client));
-    const out = parseToolResult(await h.callTool('ink_list_categories', args));
-    await h.close();
-    return out;
-  };
+  const list = async (payload: unknown, args = {}) =>
+    parseToolResult(await callTool(registerCatalogTools, { get: async () => payload }, 'ink_list_categories', args));
 
   it('summarises each category and gift category instead of listing every product', async () => {
     const payload = {
@@ -195,13 +178,8 @@ describe('ink_get_app_settings', () => {
     user_ids_that_can_refund_giftcards: '101,102',
     'some-future-token': 'fake-token-value',
   };
-  const read = async (payload: unknown, args: object) => {
-    const client = { post: async () => payload } as unknown as InkClient;
-    const h = await createTestHarness((s) => registerCatalogTools(s, client));
-    const out = parseToolResult(await h.callTool('ink_get_app_settings', { ...args }));
-    await h.close();
-    return out;
-  };
+  const read = async (payload: unknown, args: object) =>
+    parseToolResult(await callTool(registerCatalogTools, { post: async () => payload }, 'ink_get_app_settings', args));
 
   // Both views drop the secrets/keys/merchant-id/staff-ids and parse the
   // JSON-encoded string values into structured data (bug #1). Compact also
@@ -284,12 +262,10 @@ describe('ink_list_message_ideas', () => {
     ],
   };
   const ideas = async (args: object, data: unknown = payload) => {
-    const client = { get: vi.fn(async () => data) } as unknown as InkClient;
-    const h = await createTestHarness((s) => registerCatalogTools(s, client));
-    const res = (await h.callTool('ink_list_message_ideas', { ...args })) as { isError?: boolean };
-    await h.close();
-    expect(client.get).toHaveBeenCalledWith('/api/v1/sentiment/list');
-    return res.isError ? JSON.stringify(res) : parseToolResult(res as never);
+    const get = vi.fn(async () => data);
+    const res = await callTool(registerCatalogTools, { get }, 'ink_list_message_ideas', args);
+    expect(get).toHaveBeenCalledWith('/api/v1/sentiment/list');
+    return res.isError ? JSON.stringify(res) : parseToolResult(res);
   };
 
   it('lists the categories that have messages', async () => {

@@ -5,6 +5,7 @@ import { InkApiError, InkClient } from '../src/client.js';
 import { NoCredentialError, getSignerKeys } from '../src/config.js';
 import { LoginRejectedError } from '../src/client.js';
 import { Signer } from '../src/signer.js';
+import { useFakeKeys } from './_sign-in.js';
 
 describe('ink_healthcheck', () => {
   it('registers the tool', async () => {
@@ -28,8 +29,7 @@ describe('ink_healthcheck', () => {
   });
 
   it('is not ok when Ink answers /hello but the session is not signed in', async () => {
-    process.env.INK_SIGN_KEY = 'ink_sign_key_8214abc';
-    process.env.INK_SIGNV2_KEY = 'ink_signv2_key_0123456789abcdefghij_xyz_';
+    useFakeKeys();
     process.env.INK_UID = 'GIVEN';
     process.env.INK_DEVICE_ID = 'D';
     vi.stubGlobal('fetch', async () => new Response('{"result":"ok","success":true,"is_authenticated":false}'));
