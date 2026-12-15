@@ -8,7 +8,7 @@ import {
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import { contactIn, readAddressBook } from './address-book.js';
-import { familyMeta, jsonResponse, refuse, viewResponse } from './_shared.js';
+import { familyMeta, idText, jsonResponse, refuse, viewResponse } from './_shared.js';
 
 // Confirm-gated writes on a saved contact: delete it, and manage its occasions
 // and groups. Paths and bodies are the app's own (build 8214, captured
@@ -21,7 +21,7 @@ const CONFIRM = `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}`;
 const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } as const;
 const REMOVES = { ...ADDS, destructiveHint: true } as const;
 
-const contactId = z.string().min(1).describe('The contact id from ink_list_address_book.');
+const contactId = idText.describe('The contact id from ink_list_address_book.');
 
 interface Named {
   id?: unknown;
@@ -117,9 +117,8 @@ export function registerContactTools(server: McpServer, client: InkClient): void
         'from Ink, so leave month and day out. ' + CONFIRM,
       inputSchema: z.object({
         contact_id: contactId,
-        occasion_id: z.string().optional().describe('Omit to add; pass an occasion_id from ink_get_contact to change its date.'),
-        occasion: z
-          .string()
+        occasion_id: idText.optional().describe('Omit to add; pass an occasion_id from ink_get_contact to change its date.'),
+        occasion: idText
           .optional()
           .describe('What to add: an occasion type name or id from ink_list_event_types, e.g. "Birthday".'),
         month: z.number().int().min(1).max(12).optional(),
@@ -173,7 +172,7 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       description: 'Remove one saved occasion from an Ink Cards contact. The contact stays. ' + CONFIRM,
       inputSchema: z.object({
         contact_id: contactId,
-        occasion_id: z.string().min(1).describe('The occasion_id from ink_get_contact or ink_list_occasions.'),
+        occasion_id: idText.describe('The occasion_id from ink_get_contact or ink_list_occasions.'),
         confirmToken: confirmTokenParam,
       }),
       annotations: REMOVES,

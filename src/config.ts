@@ -145,9 +145,9 @@ function hasLoginCredentials(): boolean {
 
 /**
  * The error raised when nothing usable is configured — a stored principal
- * (uid + device_id) nor the email/password needed to mint one. Also the
- * "re-onboard" message surfaced when a minted session is later rejected: the
- * password is never stored, so there is no auto-refresh.
+ * (uid + device_id) nor the email/password needed to mint one. A rejected
+ * session is a different error: see `withSession` in client.ts for which ones
+ * are replaced.
  */
 export function noCredentialError(): NoCredentialError {
   return new NoCredentialError(

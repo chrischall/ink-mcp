@@ -1,4 +1,5 @@
 import { McpToolError, createViewKit, minifiedResult, mintMeta, todayIso, type textResult } from '@chrischall/mcp-utils';
+import { z } from 'zod';
 import { redactSensitiveDeep, sanitizeDeep, stripEnvelope } from '../sanitize.js';
 import { annotateEventDate } from '../holidays.js';
 import { parseSubtitleDate } from '../subtitle-dates.js';
@@ -16,6 +17,12 @@ export function refuse(message: string, hint: string): McpToolError {
 /** Ink's prices are in cents. */
 export const usd = (cents: unknown): number => Number(cents) / 100;
 
+/** An id argument. Ink returns some ids as numbers and some as text, so a tool takes either. */
+export const idArg = z.union([z.string().min(1), z.number()]);
+
+/** The same, always handed to the tool as text, so 5 and "5" compare, confirm and send alike. */
+export const idText = idArg.transform(String);
+
 // JSON tool result with no formatting whitespace — thin wrapper over
 // @chrischall/mcp-utils' `minifiedResult`. Ink Cards responses are large
 // catalog payloads where indentation is pure token overhead and nothing
@@ -28,10 +35,7 @@ export function jsonResponse(data: unknown): ReturnType<typeof textResult> {
 // context-groups contract). To any other client the hint is inert.
 export const familyMeta = mintMeta('family');
 
-const DEFAULT_VIEW_NOTE =
-  'compact (the default) drops image/media URLs and credential-shaped fields at every depth, ' +
-  'parses JSON-in-string values into structured data, and removes the transport envelope; ' +
-  '"full" returns the payload untouched.';
+const DEFAULT_VIEW_NOTE = 'compact (the default) leaves out image links and extra detail; "full" keeps them.';
 
 // The `view` argument comes from mcp-utils' createViewKit so its Zod shape (an
 // OPTIONAL enum) and the handler-arg type the SDK infers (`string | undefined`)

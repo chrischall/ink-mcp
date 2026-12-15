@@ -38,6 +38,8 @@ describe('ink_healthcheck', () => {
       const report = parseToolResult(await h.callTool('ink_healthcheck'));
       expect(report).toMatchObject({ ok: false });
       expect(JSON.stringify(report)).toMatch(/credential_rejected/);
+      // True for a session the operator set, and for one the server signed in for.
+      expect(JSON.stringify(report)).toMatch(/INK_UID.*never replaces.*INK_EMAIL.*restart/s);
       await h.close();
     } finally {
       vi.unstubAllGlobals();

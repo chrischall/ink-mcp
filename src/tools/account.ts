@@ -10,11 +10,11 @@ import type { InkClient } from '../client.js';
 import { annotateEventDate } from '../holidays.js';
 import { dropPaymentDeep, redactSensitiveDeep } from '../sanitize.js';
 import { contactIn, readAddressBook } from './address-book.js';
-import { familyMeta, jsonResponse, refuse, today, viewArg, viewResponse } from './_shared.js';
+import { familyMeta, idArg, idText, jsonResponse, refuse, today, viewArg, viewResponse } from './_shared.js';
 
 // The account reads, plus ink_upsert_contact at the end (the other contact
 // writes are in contacts.ts). Every endpoint here was confirmed live against
-// the owner's own account (docs/ENDPOINTS + a 2026-12-14 capture pass). Each read is
+// the owner's own account (2026-12-14). Each read is
 // a pure read: readOnlyHint, openWorldHint. Single-item tools (get_contact,
 // get_order, get_card) filter a list endpoint's response — they do not call an
 // unverified per-item path.
@@ -208,7 +208,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'One Ink Cards contact by id (from ink_list_address_book): their address, group and saved ' +
         'occasions with corrected next dates. Read-only.',
       inputSchema: z.object({
-        contact_id: z.string().min(1).describe('The contact id from ink_list_address_book.'),
+        contact_id: idText.describe('The contact id from ink_list_address_book.'),
         view: viewArg(),
       }),
       annotations: READONLY,
@@ -293,7 +293,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'One Ink Cards order by id (from ink_list_orders): status, recipient, estimated dates, per-item ' +
         'print statuses, and whether it is still inside the cancellation window (can_cancel). Read-only.',
       inputSchema: z.object({
-        order_id: z.union([z.string().min(1), z.number()]).describe('The order id from ink_list_orders.'),
+        order_id: idArg.describe('The order id from ink_list_orders.'),
         view: viewArg(ORDER_VIEW_NOTE),
       }),
       annotations: READONLY,
@@ -323,7 +323,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'title. With only a `query` and no category, returns search suggestions (phrase + category_id) ' +
         'to drill into. This replaces paging through ink_list_categories full (~750 KB). Read-only.',
       inputSchema: z.object({
-        category_id: z.union([z.string(), z.number()]).optional().describe('Category id from ink_list_categories.'),
+        category_id: idArg.optional().describe('Category id from ink_list_categories.'),
         query: z.string().optional().describe('Text to match against card titles (with category_id) or to suggest (without).'),
         view: viewArg(),
       }),
@@ -364,8 +364,8 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
         'to (from ink_search_cards / ink_list_categories) alongside the product_id. Returns the card\'s ' +
         'title, price, photo-slot count and colour options. Read-only.',
       inputSchema: z.object({
-        category_id: z.union([z.string(), z.number()]).describe('The card\'s category id.'),
-        product_id: z.union([z.string(), z.number()]).describe('The card/product id.'),
+        category_id: idArg.describe('The card\'s category id.'),
+        product_id: idArg.describe('The card/product id.'),
         view: viewArg(),
       }),
       annotations: READONLY,
@@ -436,7 +436,7 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
         ' ' +
         CONFIRM_INJECTION_RULE,
       inputSchema: z.object({
-        contact_id: z.string().optional().describe('Omit to create; pass a contact_id to update that contact.'),
+        contact_id: idText.optional().describe('Omit to create; pass a contact_id to update that contact.'),
         name: z.string().optional().describe('The contact\'s full name, e.g. "Ada Lovelace" or "Mom & Dad". Required when creating.'),
         street1: z.string().optional(),
         street2: z.string().optional().describe('Pass "" on an update to leave it out.'),
@@ -444,9 +444,9 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
         state: z.string().optional().describe('State / province, e.g. "NC".'),
         postalcode: z.string().optional().describe('Postal / ZIP code.'),
         country: z.string().optional().describe('Country name, e.g. "United States".'),
-        relationship_id: z
-          .number()
-          .int()
+        relationship_id: idArg
+          .transform(Number)
+          .pipe(z.number().int()) // Ink is sent a number
           .optional()
           .describe('Optional relationship id, from `relationships` in ink_list_address_book.'),
         confirmToken: confirmTokenParam,

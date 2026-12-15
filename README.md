@@ -85,7 +85,7 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_add_contact_to_group` | Add a contact to a group such as Family or Friends. Confirm-gated. |
 | `ink_remove_contact_from_group` | Take a contact out of a group. Confirm-gated. |
 
-All reads offer `view: "compact"` (default) and `view: "full"`. The ten confirm-gated tools are the only writes: six change the address book, two change the saved signatures, and `ink_prepare_card` and `ink_remove_from_cart` change the cart. Checkout/payment/fraud endpoints are intentionally excluded; the one billing call is the price check behind `ink_quote_card`.
+The reads of the catalog, your account, contacts, occasions and orders take `view`: `"compact"` (default) or `"full"`. The other reads do not: `ink_healthcheck`, `ink_preview_message`, `ink_get_cart`, `ink_quote_card`, `ink_verify_address` and `ink_list_signatures`. Every id can be a number or text. The ten confirm-gated tools are the only writes: six change the address book, two change the saved signatures, and `ink_prepare_card` and `ink_remove_from_cart` change the cart. Checkout/payment/fraud endpoints are intentionally excluded; the one billing call is the price check behind `ink_quote_card`.
 
 ### Making a card
 
@@ -112,7 +112,7 @@ What it cannot do:
 In 0.1.0 the six catalog tools returned exactly what Ink sent. They now return less by default:
 
 - **Image and media URLs are left out.** Pass `view: "full"` to get them.
-- **`ink_list_categories` returns a summary**: each category's name, filters and product count, plus the gift categories. Pass `view: "full"` for product IDs; that response is about 750,000 characters.
+- **`ink_list_categories` returns a summary**: each category's name, filters and product count, plus the gift categories. For product IDs, use `ink_search_cards` with a category id. `view: "full"` has them too, but is about 750,000 characters.
 - **`ink_get_app_settings` leaves out keys, secrets, tokens and user IDs**, also with `view: "full"`.
 
 ## Development

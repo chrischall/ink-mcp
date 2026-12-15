@@ -28,7 +28,7 @@ const SCALE = '2.000000';
 // The onboarding (/hello + /user/login) handshake reports a LOWER-case platform
 // and the string is_app="1" in its JSON body — different from the authenticated
 // request base params above (platform "iOS", is_app "true" for a POST). These
-// are the values captured live from the app's login flow (see FINDINGS.md), so
+// are the values captured live from the app's login flow, so
 // they are kept distinct rather than reusing baseParams.
 export const LOGIN_PLATFORM = 'ios';
 export const LOGIN_IS_APP = '1';
