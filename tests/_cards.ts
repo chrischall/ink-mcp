@@ -73,6 +73,7 @@ export function templatesReply(o: Options = {}): TemplatesReply {
     asset_objects: { asset_object: [{ id: '0', is_signature: '1' }] },
   });
   const photo = (id: string) => ({ id, media_area_id: `9${id}`, x: '5', y: '5', w: '100', h: '100', rotate: '0', file: '' });
+  const field = (id: string, y: string) => ({ id, x: '140', y, w: '200', h: '40', max_w: '200', txt: '', color: 'ffffff', align: 'CENTER' });
   const front = {
     id: '0',
     caption: 'Front',
@@ -82,7 +83,7 @@ export function templatesReply(o: Options = {}): TemplatesReply {
       : {
           raster_objects: { raster_object: [{ id: '0', name: 'Gray', is_default: '1' }, { id: '1', name: 'Gold', is_default: '0' }] },
           photo_objects: { photo_object: [photo('0'), { ...photo('1'), x: '350', y: '500', h: '150' }] },
-          text_objects: { text_object: [{ id: '0', txt: '', txt_placeholder: 'NAME!' }, { id: '1', txt: '' }, { id: '2', txt: 'printed' }] },
+          text_objects: { text_object: [{ ...field('0', '20'), txt_placeholder: 'NAME!' }, field('1', '300'), { ...field('2', '580'), txt: 'printed' }] },
         }),
   };
   const template = [

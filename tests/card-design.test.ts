@@ -3,6 +3,7 @@ import {
   buildFileData,
   formatOf,
   isCutOff,
+  placeFrontText,
   placeMessage,
   placePhoto,
   readDesign,
@@ -27,12 +28,12 @@ describe('readDesign', () => {
     expect(readDesign(templatesReply({ landscape: true }), 'flat').template).toBe('ink_premium_landscape');
   });
 
-  it('keeps only the default colour, empties the signature, and lists blank front text', () => {
+  it('keeps only the default colour, empties the signature, and lists the front text fields', () => {
     const d = readDesign(templatesReply(), 'flat');
     expect(d.sides[0]!.raster_objects!.raster_object).toEqual([{ id: '0', name: 'Gray', is_default: 1 }]);
     expect(d.sides[1]!.asset_objects!.asset_object).toEqual([]);
     expect(d.sides.every((s) => s.auto_align === 0)).toBe(true);
-    expect(d.blankFrontText).toEqual(['NAME!', 'text 2']);
+    expect(d.frontText).toEqual(['"NAME!", top center, 6% down', '"text", middle center, 48% down', '"printed", bottom center, 90% down']);
   });
 
   it('says where each slot is, as slot order does not follow the layout', () => {
@@ -45,7 +46,8 @@ describe('readDesign', () => {
 
   it('copes with a front that has no photos, text or colour layers', () => {
     const d = readDesign(templatesReply({ bareFront: true }), 'flat');
-    expect(d).toMatchObject({ photoSlots: [], blankFrontText: [] });
+    expect(d).toMatchObject({ photoSlots: [], frontText: [] });
+    expect(placeFrontText(d, [])).toBe(d);
   });
 
   it('takes the first colour when none is marked as the default', () => {

@@ -92,14 +92,14 @@ Those are all read-only. Canceled orders appear in `ink_list_orders` only with `
 ## Making a card
 
 1. `ink_search_cards` — pick a design; keep its category id and card id.
-2. `ink_preview_message` — show the user the picture it returns and settle the wording. `fits: false` means Ink would cut off the end. `photo_slots` lists the slots in the order `photos` must follow, which often differs from the layout. Read-only.
-3. `ink_prepare_card` — one photo per front slot, plus an optional `inside_photo` on a folded card. It replaces whatever is in the cart, and the confirmation names what that is. Show the user the pictures it returns, which Ink draws from the same data as the cart.
+2. `ink_preview_message` — show the user the picture it returns and settle the wording. `fits: false` means Ink would cut off the end. `photo_slots` lists the slots in the order `photos` must follow, which often differs from the layout. If there are `front_text_fields`, such as a name or a date, ask the user what to put there and pass `front_text`: one line per field, in that order, `""` for empty. Text that is too long is refused, and the picture shows the front too. Read-only.
+3. `ink_prepare_card` — the same `message` and `front_text`, one photo per front slot, plus an optional `inside_photo` on a folded card. It replaces whatever is in the cart, and the confirmation names what that is. Show the user the pictures it returns, which Ink draws from the same data as the cart.
 4. `ink_get_cart` — show the cart later. It returns the details and Ink's picture of every side; pass `pictures: false` for the details only. `ink_remove_from_cart` takes a card out.
 5. `ink_quote_card` — pass the contact ids the card is for. Show the user each recipient's name, address and arrival, and the total. Ink checks the recipients here, but the cart does not keep them. If `address_note` names someone, offer `ink_verify_address`.
 
 Photos: on a local install pass `path`, a file in `INK_UPLOAD_DIR`. On the hosted connector call `ink_upload_slots`, have the photo PUT to the URL, and pass its `blobKey`. Upload only a photo the user chose.
 
-Tell the user before they start: **the card stops in the cart.** Nothing here can order it, and the Ink app does not show this cart; only `ink_get_cart` does. If they want to send the card, they make it in the app with the wording you settled. If the result has `front_text_left_blank`, say that those fields will print empty.
+Tell the user before they start: **the card stops in the cart.** Nothing here can order it, and the Ink app does not show this cart; only `ink_get_cart` does. If they want to send the card, they make it in the app with the wording you settled. If the result has a `front_text_note`, say that the empty fields print blank.
 
 ## Checking an address
 

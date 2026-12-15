@@ -8,6 +8,7 @@ import { registerCardTools } from '../src/tools/cards.js';
 import { registerCartTools } from '../src/tools/cart.js';
 import { jpeg, png, templatesReply } from './_cards.js';
 
+const FIELDS = ['"NAME!", top center, 6% down', '"text", middle center, 48% down', '"printed", bottom center, 90% down'];
 const CARD = { category_id: 3, product_id: '12857', message: 'Happy birthday!\nLove, Ada' };
 
 let dir: string;
@@ -53,7 +54,10 @@ function fakeInk(o: Fake = {}) {
       if (path === '/design.uucd_preview') {
         if (o.brokenPreview) throw new Error('PA generatePreviewExternal failed');
         if (o.emptyPreview) return null;
-        return { preview_url: `https://preview.test/${body.side}` };
+        // As Ink does: one line per front field, dropping what is past max_w. Ten units a letter here.
+        const front = JSON.parse(body.file_data).ucd_data.workspace_set.workspace.template[0];
+        const cut = (front.text_objects?.text_object ?? []).some((t: any) => t.txt.length * 10 > Number(t.max_w));
+        return { preview_url: `https://preview.test/${body.side}${cut ? '?cut' : ''}` };
       }
       if (path === '/cart') {
         cart = o.lost ? [] : [{ item_id: 'i1', title: 'Breakdance Gpa', price: 450 }];
@@ -99,7 +103,7 @@ describe('ink_preview_message', () => {
     const r = await h.callTool('ink_preview_message', CARD);
     expect(parseToolResult(r as never)).toEqual({
       card: 'Breakdance Gpa', format: 'flat', photo_slots: ['square, top left', 'tall, bottom right'], fits: true, font_size: 22.5,
-      front_text_left_blank: ['NAME!', 'text 2'], front_text_note: expect.stringContaining('print empty'),
+      front_text_fields: FIELDS, front_text: ['', '', 'printed'], front_text_note: expect.stringContaining('print blank'),
     });
     expect(shown(r)).toEqual(['https://preview.test/Premium Back']);
     expect(sent('/design.uucd_preview')[0]!.body).toMatchObject({ design_id: '709410', side: 'Premium Back' });
@@ -127,6 +131,78 @@ describe('ink_preview_message', () => {
     const { h } = await open();
     const r = await h.callTool('ink_preview_message', { ...CARD, product_id: 99 });
     expect(textOf(r as never)).toMatch(/no card 99 in category 3/);
+    await h.close();
+  });
+});
+
+describe('front text', () => {
+  const front_text = ['Ada', '', 'Est. 2026'];
+  const frontOf = (body: any) => JSON.parse(body.file_data).ucd_data.workspace_set.workspace.template[0];
+  const printed = (body: any) => frontOf(body).text_objects.text_object.map((t: any) => t.txt);
+
+  it('is shown on a picture of the front', async () => {
+    const { h, sent } = await open();
+    const r = await h.callTool('ink_preview_message', { ...CARD, front_text });
+    expect(parseToolResult(r as never)).toMatchObject({
+      front_text, front_text_note: expect.stringContaining('print blank'), front_picture: expect.stringContaining('without the photos'),
+    });
+    expect(shown(r)).toEqual(['https://preview.test/Front', 'https://preview.test/Premium Back']);
+    expect(printed(sent('/design.uucd_preview').at(-1)!.body)).toEqual(front_text);
+    await h.close();
+  });
+
+  it('is checked in black, with no pictures behind it, and only where there is text', async () => {
+    const { h, sent } = await open();
+    await h.callTool('ink_preview_message', { ...CARD, front_text });
+    const [shownAs, whole] = sent('/design.uucd_preview').map((c) => frontOf(c.body));
+    expect(shownAs).not.toHaveProperty('photo_objects');
+    expect(shownAs).not.toHaveProperty('raster_objects');
+    expect(shownAs.text_objects.text_object).toMatchObject([{ txt: 'Ada', color: '000000', max_w: '200' }, { txt: 'Est. 2026' }]);
+    expect(whole.text_objects.text_object[0].max_w).toBe(1200);
+    await h.close();
+  });
+
+  it('can be emptied without asking Ink to check anything', async () => {
+    const { h, sent } = await open();
+    await h.callTool('ink_preview_message', { ...CARD, front_text: ['', '', ''] });
+    expect(sent('/design.uucd_preview')).toHaveLength(2);
+    await h.close();
+  });
+
+  it('goes to the cart, in the design and as a list', async () => {
+    const { h, sent } = await open();
+    const args = { ...CARD, front_text, photos: [{ path: 'a.jpg' }, { path: 'b.jpg' }] };
+    expect(JSON.stringify(await confirmPreview(h, 'ink_prepare_card', args))).toContain('Est. 2026');
+    const r = await callConfirmed(h, 'ink_prepare_card', args);
+    expect(parseToolResult(r as never)).toMatchObject({ in_cart: true, front_text });
+    const body = sent('/cart')[0]!.body!;
+    expect(body.front_messages).toEqual(front_text);
+    expect(printed(body)).toEqual(front_text);
+    expect(frontOf(body).text_objects.text_object[0].color).toBe('ffffff');
+    await h.close();
+  });
+
+  it.each([
+    ['the text Ink would cut off', {}, ['Ada', '', 'A line that is far too long'], /too long.*"A line that is far too long" \("printed", bottom/],
+    ['the wrong number of texts', {}, ['Ada'], /has 3 front text fields, and got 1[^]*NAME!/],
+    ['text for a card with no fields', { bare: true }, ['Ada'], /has 0 front text fields[^]*Leave front_text out/],
+    ['a line break', {}, ['Ada\nBo', '', ''], /line break/],
+    ['a written-out line break', {}, ['Ada\\nBo', '', ''], /line break/],
+  ])('refuses %s', async (_n, fake, texts, re) => {
+    const { h } = await open(fake);
+    const r = (await h.callTool('ink_preview_message', { ...CARD, front_text: texts })) as { isError?: boolean };
+    expect(r.isError).toBe(true);
+    expect(textOf(r as never)).toMatch(re);
+    expect(textOf(r as never)).not.toMatch(/"Ada" \(/);
+    await h.close();
+  });
+
+  it('is put back in its own fields when the cart is drawn', async () => {
+    const area = (n: number, message: string) => ({ placement: `frontmessage_${n}`, type: 'text', message });
+    const { h, sent } = await open({ cart: [{ ...IN_CART, media_areas: [...IN_CART.media_areas, area(2, 'Est. 2026'), area(0, 'Ada')] }] });
+    const r = await h.callTool('ink_get_cart', {});
+    expect((parseToolResult(r as never) as any).cards[0].front_text).toEqual(['Ada', 'Est. 2026']);
+    expect(printed(sent('/design.uucd_preview')[0]!.body)).toEqual(['Ada', '', 'Est. 2026']);
     await h.close();
   });
 });
