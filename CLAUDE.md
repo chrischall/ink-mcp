@@ -77,7 +77,11 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - One recipient gets `shipping.options`; several get a `delivery_estimate` each instead. The price is per recipient; `quantity` changes nothing.
 - **`PUT /cart` needs the whole card**; one with only `item_id` and `addressbook_ids` is refused.
 
-Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: how the app fills front text fields, signatures, and color choices; whether a card that previews well also prints well, because nothing was ever ordered.
+- **A front text field is filled by setting `txt` on its layer** (live 2026-12-15); Ink draws it at the design's size and never shrinks it. 64 of 160 cards have 1 to 5 fields, nearly all with the hint "Personalize!", hence the place in `front_text_fields`.
+- **Ink prints one line per front field and silently drops the rest.** `frontTextProbes` draws the text twice, the second time with a larger `max_w`: the pictures are identical only if nothing was dropped. Change only `max_w`; changing `w` or the alignment moves the text slightly, so the pictures always differ. A line break defeats the check, so `front_text` refuses one.
+- `front_messages` comes back from `GET /cart` as `frontmessage_<n>`, without the empty fields.
+
+Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: whether the app sends more than `txt` for front text; signatures and color choices; whether a card that previews well also prints well, because nothing was ever ordered.
 
 ## Releases
 

@@ -8,7 +8,7 @@ import {
 } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import { buildFileData, formatOf, placeMessage, uprightImageSize, type PlacedPhoto } from '../card-design.js';
+import { buildFileData, formatOf, placeFrontText, placeMessage, uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { cardDrawing } from './card-drawing.js';
 import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
 
@@ -30,11 +30,21 @@ export const NOT_ORDERED = 'Not ordered. The Ink app does not show this cart and
 const messageOf = (item: CartItem): string =>
   String(item.media_areas?.find((a) => a.placement === 'message')?.message ?? '');
 
+/** The front text by field. The cart leaves empty fields out. */
+const frontTextOf = (item: CartItem): Map<number, string> =>
+  new Map(
+    (item.media_areas ?? []).flatMap((a): Array<[number, string]> => {
+      const field = /^frontmessage_(\d+)$/.exec(String(a.placement));
+      return field ? [[Number(field[1]), String(a.message)]] : [];
+    }).sort(([a], [b]) => a - b),
+  );
+
 const describeCartItem = (item: CartItem) => ({
   item_id: item.item_id,
   card: item.title,
   format: formatOf(item.template_name) ?? item.template_name,
   message: messageOf(item),
+  ...(frontTextOf(item).size > 0 ? { front_text: [...frontTextOf(item).values()] } : {}),
   photos: (item.media_areas ?? []).filter((a) => a.photo_id).length,
   quantity: item.quantity,
   price_usd: usd(item.price),
@@ -49,14 +59,16 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
 
   /**
    * Draw a card that is already in the cart. The cart does not return the
-   * design it was sent, but it does return the card, the format, the message
+   * design it was sent, but it does return the card, the format, the texts
    * and which photo is in which slot, and that is all this server puts in one.
    */
   async function drawCartItem(item: CartItem) {
     const format = formatOf(item.template_name);
     if (!format) throw refuse('cannot draw this kind of item', 'Only flat, folded and classic cards can be drawn.');
     const cardId = String(item.subproduct_id);
-    const design = await loadDesign(String(item.subproduct_category_id), cardId, format);
+    const empty = await loadDesign(String(item.subproduct_category_id), cardId, format);
+    const texts = frontTextOf(item);
+    const design = placeFrontText(empty, empty.frontText.map((_, i) => texts.get(i) ?? ''));
     const message = messageOf(item);
     const { render } = await renderMessage(design, message);
     const photoAt = async (placement: string): Promise<PlacedPhoto | undefined> => {

@@ -69,8 +69,8 @@ export interface Design {
   /** The front photo slots in order, each as e.g. "tall, top left". */
   photoSlots: string[];
   hasInsidePhoto: boolean;
-  /** Front text fields this server leaves empty, by their placeholder. */
-  blankFrontText: string[];
+  /** The front text fields in order, each as e.g. '"Personalize!", top center, 25% down'. */
+  frontText: string[];
   textSizes: TextSize[];
 }
 
@@ -128,21 +128,31 @@ export function readDesign(reply: TemplatesReply, format: Format): Design {
     messageSide,
     photoSlots: photosOf(front).map((slot) => describeSlot(slot, front)),
     hasInsidePhoto: inner.some((s) => photosOf(s).length > 0),
-    blankFrontText: textsOf(front)
-      .filter((t) => !t.txt)
-      .map((t, i) => String(t.txt_placeholder || `text ${i + 1}`)),
+    frontText: textsOf(front).map((field) => describeField(field, front)),
     textSizes: config.auto_size_setting,
   };
 }
 
-/** Where a photo slot is and its shape. Ink's slot order does not follow the layout. */
-function describeSlot(slot: Layer, side: Side): string {
+/** Where a layer is on its side, such as "top left". */
+function placeOf(slot: Layer, side: Side): string {
   const [x, y, w, h] = [slot.x, slot.y, slot.w, slot.h].map(Number) as [number, number, number, number];
   const third = (middle: number, size: number) => Math.min(2, Math.max(0, Math.floor((middle / size) * 3)));
   const row = ['top', 'middle', 'bottom'][third(y + h / 2, Number(side.web_h))];
   const column = ['left', 'center', 'right'][third(x + w / 2, Number(side.web_w))];
+  return `${row} ${column}`;
+}
+
+/** A photo slot's shape and place. Ink's slot order does not follow the layout. */
+function describeSlot(slot: Layer, side: Side): string {
+  const [w, h] = [Number(slot.w), Number(slot.h)];
   const shape = w > h * 1.1 ? 'wide' : h > w * 1.1 ? 'tall' : 'square';
-  return `${shape}, ${row} ${column}`;
+  return `${shape}, ${placeOf(slot, side)}`;
+}
+
+/** A text field's hint and place. Most cards give every field the same hint, so say how far down it is too. */
+function describeField(field: Layer, side: Side): string {
+  const down = Math.round(((Number(field.y) + Number(field.h) / 2) / Number(side.web_h)) * 100);
+  return `"${String(field.txt || field.txt_placeholder || 'text')}", ${placeOf(field, side)}, ${down}% down`;
 }
 
 function prepareSide(original: Side): Side {
@@ -286,6 +296,33 @@ export function placeMessage(design: Design, message: string, render: TextRender
     messageSide,
     sides: design.sides.map((s) => (s === design.messageSide ? messageSide : s)),
   };
+}
+
+/** What each front text field will print, in order. */
+export const frontTexts = (design: Design): string[] => textsOf(design.sides[0]!).map((field) => String(field.txt));
+
+const withFront = (design: Design, front: Side): Design => ({ ...design, sides: [front, ...design.sides.slice(1)] });
+
+/** A copy of the design with one text for each front field; '' leaves that field empty. */
+export function placeFrontText(design: Design, texts: string[]): Design {
+  const front = design.sides[0]!;
+  const text_object = textsOf(front).map((field, i) => ({ ...field, txt: texts[i]! }));
+  return text_object.length > 0 ? withFront(design, { ...front, text_objects: { text_object } }) : design;
+}
+
+/**
+ * Two fronts with only these text fields, in black. Ink prints one line per
+ * field and silently drops what does not fit, so the second allows a much
+ * longer line: if Ink draws both the same, nothing was dropped.
+ */
+export function frontTextProbes(design: Design, fields: number[]): [Design, Design] {
+  const { raster_objects, photo_objects, ...front } = design.sides[0]!;
+  const texts = textsOf(front).filter((_, i) => fields.includes(i)).map((field): Layer => ({ ...field, color: '000000' }));
+  const roomy = texts.map((field) => ({ ...field, max_w: Number(field.max_w) + 1000 }));
+  return [
+    withFront(design, { ...front, text_objects: { text_object: texts } }),
+    withFront(design, { ...front, text_objects: { text_object: roomy } }),
+  ];
 }
 
 /** Fill a slot edge to edge, cropping equally from both sides. */
