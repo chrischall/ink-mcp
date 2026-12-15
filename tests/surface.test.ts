@@ -14,12 +14,13 @@ import { registerAuthTools } from '../src/tools/auth.js';
 import { registerCatalogTools } from '../src/tools/catalog.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerContactTools } from '../src/tools/contacts.js';
+import { registerCardTools } from '../src/tools/cards.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
   listRegisteredTools(
-    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools].map(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools].map(
       (r) => (s) => r(s, none),
     ),
   );
@@ -27,7 +28,7 @@ const served = () =>
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(27);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -49,13 +50,16 @@ describe('_meta.mint context-group hints', () => {
         'ink_list_message_ideas',
         'ink_list_occasions',
         'ink_list_orders',
+        'ink_preview_message',
         'ink_search_cards',
       ],
       change: [
         'ink_add_contact_to_group',
         'ink_delete_contact',
         'ink_delete_occasion',
+        'ink_prepare_card',
         'ink_remove_contact_from_group',
+        'ink_upload_slots',
         'ink_upsert_contact',
         'ink_upsert_occasion',
       ],

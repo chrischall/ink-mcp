@@ -1,7 +1,9 @@
 import {
   McpToolError,
+  assertAllowedUrl,
   assertNotEdgeBlocked,
   describeTransportFailure,
+  fetchBounded,
   loadDotenvSafely,
   parseJsonBody,
   redactValues,
@@ -21,6 +23,7 @@ import {
   LOGIN_FROM,
   LOGIN_IS_APP,
   LOGIN_PLATFORM,
+  PREVIEW_HOST,
   baseParams,
   assertInkUrl,
   VERSION_NUMBER,
@@ -111,6 +114,10 @@ function scrub(pairs: ReadonlyArray<readonly [string | undefined, string]>, text
 function encodeQuery(params: Record<string, string>): string {
   return new URLSearchParams(params).toString().replace(/\+/g, '%20');
 }
+
+// A photo can be 25 MB, so an upload gets this many times the request timeout.
+const UPLOAD_TIMEOUT_FACTOR = 4;
+const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
 
 const REDACT_FIELDS: ReadonlyArray<[keyof InkCredential, string]> = [
   ['sessionKey', '<session_key>'],
@@ -291,6 +298,40 @@ export class InkClient {
   }
 
   /**
+   * Upload a photo the way the app does: multipart, with one query parameter
+   * that is signed like a GET's. `sha256` is of exactly these bytes.
+   */
+  async uploadPhoto(photo: { bytes: Uint8Array; fileName: string; mimeType: string; sha256: string }): Promise<string> {
+    const reply = await this.withSession((cred) => {
+      const query = encodeQuery({ sy_upload_identify: randomUUID().toUpperCase() });
+      const form = new FormData();
+      for (const [key, value] of Object.entries(baseParams(cred, 'true'))) form.set(key, value);
+      form.set('photo_hash', photo.sha256);
+      form.set('source', 'Local');
+      form.set('profile', '0');
+      form.set('photo', new Blob([new Uint8Array(photo.bytes)], { type: photo.mimeType }), photo.fileName);
+      const headers = this.getSigner().headers(APP, cred.uid, query);
+      return this.send<{ id?: unknown } | null>('POST', `/photo?${query}`, headers, form, credPairs(cred), {
+        timeoutFactor: UPLOAD_TIMEOUT_FACTOR,
+      });
+    });
+    if (!reply?.id) throw new McpToolError('ink-mcp: Ink took the photo but returned no id for it.', { hint: 'Try again.' });
+    return String(reply.id);
+  }
+
+  /** Download a card preview Ink rendered, as base64. Only from Ink's preview host, and sent no credentials. */
+  async previewImage(url: string): Promise<string> {
+    assertAllowedUrl(url, { allowHosts: [PREVIEW_HOST] });
+    const { ok, status, body } = await fetchBounded(
+      url,
+      { redirect: 'error' },
+      { read: 'bytes', maxBytes: MAX_PREVIEW_BYTES, timeoutMs: getRequestTimeoutMs(), service: 'Ink Cards preview' },
+    );
+    if (!ok) throw new McpToolError(`ink-mcp: could not download the card preview (HTTP ${status}).`, { hint: 'Try again.' });
+    return Buffer.from(body).toString('base64');
+  }
+
+  /**
    * Onboard with EMAIL + PASSWORD, minting the stored auth material:
    *
    *  1. generate `device_id` — an uppercase UUID;
@@ -393,20 +434,22 @@ export class InkClient {
     signed: SignedHeaders,
     body: unknown,
     redactPairs: ReadonlyArray<readonly [string | undefined, string]>,
-    opts: { assertOk?: boolean } = {},
+    opts: { assertOk?: boolean; timeoutFactor?: number } = {},
   ): Promise<T> {
     const url = `${BASE_URL}${pathAndQuery}`;
     assertInkUrl(url); // egress allowlist, before anything is announced or sent
     const headers: Record<string, string> = { ...signed, Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // fetch writes a form's own Content-Type, because it has to carry the boundary.
+    const payload = body === undefined || body instanceof FormData ? body : JSON.stringify(body);
+    if (typeof payload === 'string') headers['Content-Type'] = 'application/json';
 
     const debug = isDebugLog();
     if (debug) {
       console.error(`[ink-debug] → ${method} ${scrub(redactPairs, url)}`);
-      if (body !== undefined) console.error(`[ink-debug]   body: ${scrub(redactPairs, JSON.stringify(body))}`);
+      if (typeof payload === 'string') console.error(`[ink-debug]   body: ${scrub(redactPairs, payload)}`);
     }
 
-    const timeoutMs = getRequestTimeoutMs();
+    const timeoutMs = getRequestTimeoutMs() * (opts.timeoutFactor ?? 1);
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
     const signal = withAmbientCancellation(ac.signal)!;
@@ -417,7 +460,7 @@ export class InkClient {
         method,
         headers,
         signal,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(payload !== undefined ? { body: payload } : {}),
       });
       const text = await response.text();
       if (debug) {

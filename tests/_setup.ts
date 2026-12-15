@@ -34,6 +34,7 @@ const INK_VARS = [
   'INK_REQUEST_TIMEOUT_MS',
   'INK_SESSION_CACHE',
   'INK_SESSION_FILE',
+  'INK_UPLOAD_DIR',
 ];
 
 beforeEach(() => {
