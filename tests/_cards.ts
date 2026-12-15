@@ -48,6 +48,7 @@ interface Options {
   bareFront?: boolean;
   noMessageBox?: boolean;
   dropSide?: string;
+  unsignable?: boolean;
 }
 
 export function templatesReply(o: Options = {}): TemplatesReply {
@@ -70,7 +71,13 @@ export function templatesReply(o: Options = {}): TemplatesReply {
             ],
           },
         }),
-    asset_objects: { asset_object: [{ id: '0', is_signature: '1' }] },
+    raster_objects: { raster_object: [{ id: '0', name: 'Gray', is_default: '1', file: 'gray-back' }, { id: '1', name: 'Gold', is_default: '0', file: 'gold-back' }] },
+    asset_objects: {
+      asset_object: [
+        ...(o.unsignable ? [] : [{ id: '0', is_signature: '1', x: '99', y: '500', w: '235', h: '53.4', file: 'prompt.png', signed_url: 'https://prompt.test' }]),
+        { id: '1', file: 'ornament.png' },
+      ],
+    },
   });
   const photo = (id: string) => ({ id, media_area_id: `9${id}`, x: '5', y: '5', w: '100', h: '100', rotate: '0', file: '' });
   const field = (id: string, y: string) => ({ id, x: '140', y, w: '200', h: '40', max_w: '200', txt: '', color: 'ffffff', align: 'CENTER' });
@@ -81,7 +88,7 @@ export function templatesReply(o: Options = {}): TemplatesReply {
     ...(o.bareFront
       ? {}
       : {
-          raster_objects: { raster_object: [{ id: '0', name: 'Gray', is_default: '1' }, { id: '1', name: 'Gold', is_default: '0' }] },
+          raster_objects: { raster_object: [{ id: '0', name: 'Gray', is_default: '1', text_color: 'ffffff', subproduct_option_id: '2936' }, { id: '1', name: 'Gold', is_default: '0', text_color: 'e8c151', subproduct_option_id: '3868' }] },
           photo_objects: { photo_object: [photo('0'), { ...photo('1'), x: '350', y: '500', h: '150' }] },
           text_objects: { text_object: [{ ...field('0', '20'), txt_placeholder: 'NAME!' }, field('1', '300'), { ...field('2', '580'), txt: 'printed' }] },
         }),

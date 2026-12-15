@@ -69,8 +69,8 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_get_order` | One order by id (from `ink_list_orders`), with per-item print statuses. |
 | `ink_search_cards` | Find card designs in a category (id, title, price, photo-slot count), or get search suggestions for a text query. |
 | `ink_get_card` | One card design by category_id + product_id. |
-| `ink_preview_message` | See a message on a card as Ink renders it, at the size Ink shrinks it to, and whether it fits. Lists the photo slots and front text fields to fill, and shows the front with your text. Changes nothing. |
-| `ink_prepare_card` | Put a finished card (design, message, front text, photos) in the Ink cart, replacing what is there. Returns a picture of every side. Confirm-gated. |
+| `ink_preview_message` | See a message on a card as Ink renders it, at the size Ink shrinks it to, and whether it fits. Lists the colors, photo slots and front text fields, and shows the front in your color and with your text. Changes nothing. |
+| `ink_prepare_card` | Put a finished card (design, color, message, front text, photos, signature) in the Ink cart, replacing what is there. Returns a picture of every side. Confirm-gated. |
 | `ink_get_cart` | Show the cards in the Ink cart: message, format, price and a picture of every side. The Ink app has no screen for this. |
 | `ink_remove_from_cart` | Take a card out of the cart. Confirm-gated. |
 | `ink_quote_card` | Price the card in the cart for the contacts you pick: who it would go to, the total with tax and postage, and arrival estimates. Orders nothing. |
@@ -98,7 +98,7 @@ Photos are JPEG or PNG, up to 25 MB. On a local install, put them in `INK_UPLOAD
 What it cannot do:
 
 - **Check out.** This server stops at the cart, and the Ink app has no screen that shows it.
-- **Choose a color or a signature.** Cards use the design's default color.
+- **Use a signature saved in the app.** Pass a PNG picture of one instead, cropped close and ideally with a see-through background.
 - **Save recipients with the card.** Ink's cart does not store them.
 - **Confirm addresses outside the United States.** Ink accepts them without checking, and `ink_verify_address` says so.
 

@@ -5,7 +5,7 @@ import {
   confirmTokenParam,
   confirmWrite,
 } from '@chrischall/mcp-utils';
-import { registerUploadSlotsTool } from '@chrischall/mcp-utils/export';
+import { registerUploadSlotsTool, type UploadSource } from '@chrischall/mcp-utils/export';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import {
@@ -13,6 +13,7 @@ import {
   buildFileData,
   frontTexts,
   placeMessage,
+  placeSignature,
   uprightImageSize,
   type Design,
   type Format,
@@ -37,6 +38,10 @@ const cardInput = {
     .enum(FORMATS)
     .default('flat')
     .describe('flat (premium, message on the back), folded (premium, message inside), or classic (postcard style, the cheapest).'),
+  color: z
+    .string()
+    .optional()
+    .describe("One of the card's colors, by name; ink_preview_message lists them. On some cards the choices are wordings instead. Leave out for Ink's default."),
   message: z
     .string()
     .trim()
@@ -54,12 +59,14 @@ const photoInput = z.object({
   blobKey: z.string().optional().describe(`Hosted connector: the blobKey from ${UPLOAD_SLOT_TOOL}, after the photo was PUT to it.`),
 });
 
+const describeFile = (f: UploadSource) => ({ file: f.fileName, size_bytes: f.sizeBytes, sha256: f.sha256 });
+
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function registerCardTools(server: McpServer, client: InkClient): void {
   const { loadDesign, renderMessage, fillFront, drawSide, drawAllSides } = cardDrawing(client);
 
-  async function loadCard(categoryId: string, productId: string, format: Format): Promise<{ card: Card; design: Design }> {
+  async function loadCard(categoryId: string, productId: string, format: Format, color: string | undefined): Promise<{ card: Card; design: Design }> {
     const list = await client.post<{ products?: Array<{ id?: unknown; name?: unknown }> }>('/product/list', {
       category_id: categoryId,
     });
@@ -67,12 +74,13 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     if (!found) {
       throw refuse(`no card ${productId} in category ${categoryId}`, 'Find both ids with ink_search_cards; a card lives under one category.');
     }
-    return { card: { id: productId, name: String(found.name) }, design: await loadDesign(categoryId, productId, format) };
+    return { card: { id: productId, name: String(found.name) }, design: await loadDesign(categoryId, productId, format, { color }) };
   }
 
   const describe = (card: Card, design: Design, format: Format) => ({
     card: card.name,
     format,
+    ...(design.colors.length > 0 ? { color: design.color, colors: design.colors } : {}),
     photo_slots: design.photoSlots,
     ...(design.hasInsidePhoto ? { inside_photo: 'optional' } : {}),
     ...(design.frontText.length > 0 ? { front_text_fields: design.frontText, front_text: frontTexts(design) } : {}),
@@ -84,14 +92,14 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     {
       description:
         "Show how a message will look on an Ink card, as Ink itself renders it: a picture of the message side in the card's " +
-        'font, the size Ink shrank it to, and whether it all fits. Also lists the photo slots and front text fields to ' +
-        'fill, and with front_text returns a picture of the front too. Changes nothing in the account. Use it to settle the wording before ink_prepare_card.',
+        'font, the size Ink shrank it to, and whether it all fits. Also lists the colors to choose from and the photo slots and front text ' +
+        'fields to fill, and with color or front_text returns a picture of the front too. Changes nothing in the account. Use it to settle the wording before ink_prepare_card.',
       inputSchema: z.object(cardInput),
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: familyMeta('lookup', { aliases: ['preview card', 'card message', 'does my message fit'] }),
     },
-    async ({ category_id, product_id, format, message, front_text }) => {
-      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format);
+    async ({ category_id, product_id, format, color, message, front_text }) => {
+      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format, color);
       const design = front_text ? await fillFront(card.id, empty, front_text) : empty;
       const { render, fits } = await renderMessage(design, message);
       const info = { ...describe(card, design, format), fits, font_size: Number(render.size) };
@@ -100,12 +108,13 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       }
       const placed = placeMessage(design, message, render);
       const fileData = buildFileData(placed, [], undefined);
-      const captions = [...(front_text ? ['Front'] : []), design.messageSide.caption];
+      const showFront = front_text !== undefined || color !== undefined;
+      const captions = [...(showFront ? ['Front'] : []), design.messageSide.caption];
       const pictures = [];
       for (const caption of captions) pictures.push(await drawSide(card.id, design, fileData, caption));
       const result = jsonResponse({
         ...info,
-        ...(front_text && design.photoSlots.length > 0
+        ...(showFront && design.photoSlots.length > 0
           ? { front_picture: 'Drawn without the photos, so light text over a photo may not show here.' }
           : {}),
       });
@@ -117,7 +126,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
     'ink_prepare_card',
     {
       description:
-        'Put a finished card (design, message, front text and photos) in the Ink Cards cart. It stops there: it does not choose ' +
+        'Put a finished card (design, color, message, front text, photos and signature) in the Ink Cards cart. It stops there: it does not choose ' +
         'recipients, order or pay, and nothing in this server can. It replaces whatever is in the cart. ' +
         'Photos are uploaded to Ink only after confirmation. Returns a picture of every side. ' +
         'The Ink app does not show this cart (ink_get_cart does), so tell the user they cannot check out from there. ' +
@@ -131,13 +140,16 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
           .default([])
           .describe('One photo for each slot on the front, in slot order. ink_preview_message lists the slots and where each one is. Each is cropped to fill its slot.'),
         inside_photo: photoInput.optional().describe('Folded cards only: a photo for the inside. Leave out to keep it blank.'),
+        signature: photoInput
+          .optional()
+          .describe("A picture of the sender's signature, printed under the message. PNG only, cropped close to the ink, because blank space around it makes it print smaller. Best on a see-through background: a white one can show as a pale box on a tinted card."),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
       _meta: familyMeta('change', { aliases: ['make a card', 'add card to cart', 'create card'] }),
     },
-    async ({ category_id, product_id, format, message, front_text, photos, inside_photo, confirmToken }, ctx) => {
-      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format);
+    async ({ category_id, product_id, format, color, message, front_text, photos, inside_photo, signature, confirmToken }, ctx) => {
+      const { card, design: empty } = await loadCard(String(category_id), String(product_id), format, color);
       if (photos.length !== empty.photoSlots.length) {
         throw refuse(
           `this card needs ${plural(empty.photoSlots.length, 'photo')} on the front, and got ${photos.length}`,
@@ -147,8 +159,11 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       if (inside_photo && !empty.hasInsidePhoto) {
         throw refuse(`a ${format} card has no inside photo`, 'Leave inside_photo out, or use format "folded".');
       }
+      if (signature && !empty.signatureBox) throw refuse('this card has no place for a signature', 'Leave signature out.');
       const refs = inside_photo ? [...photos, inside_photo] : photos;
-      const files = await Promise.all(refs.map(readPhoto));
+      const pictures = await Promise.all(refs.map((ref) => readPhoto(ref)));
+      const signed = signature ? await readPhoto(signature, ['image/png']) : undefined;
+      const files = signed ? [...pictures, signed] : pictures;
       const sizes = files.map((f) => uprightImageSize(f.bytes));
 
       const design = front_text ? await fillFront(card.id, empty, front_text) : empty;
@@ -158,12 +173,13 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       }
       const replaced = await readCart(client);
 
+      const uploads = [...(pictures.length > 0 ? [plural(pictures.length, 'photo')] : []), ...(signed ? ['a signature'] : [])];
       const gate = await confirmWrite(ctx, {
         tool: 'ink_prepare_card',
         action: 'ink.cart.replace',
         summary:
           `Put "${card.name}" (${format}) in the Ink cart` +
-          (files.length > 0 ? `, uploading ${plural(files.length, 'photo')} to Ink` : '') +
+          (uploads.length > 0 ? `, uploading ${uploads.join(' and ')} to Ink` : '') +
           (replaced.length > 0 ? `. This REPLACES what is in the cart: ${replaced.map((i) => i.title).join(', ')}` : ''),
         account: undefined,
         target: card.id,
@@ -173,9 +189,11 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
           body: {
             card: card.name,
             format,
+            ...(design.colors.length > 0 ? { color: design.color } : {}),
             message,
             front_text: frontTexts(design),
-            photos: files.map((f) => ({ file: f.fileName, size_bytes: f.sizeBytes, sha256: f.sha256 })),
+            photos: pictures.map(describeFile),
+            ...(signed ? { signature: describeFile(signed) } : {}),
             replaces: replaced.map((i) => ({ item_id: i.item_id, title: i.title })),
           },
         },
@@ -186,12 +204,13 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       const uploaded = [];
       for (const [i, file] of files.entries()) uploaded.push({ id: await client.uploadPhoto(file), ...sizes[i]! });
       const front = uploaded.slice(0, photos.length);
-      const inside = uploaded[photos.length];
+      const inside = inside_photo ? uploaded[photos.length] : undefined;
+      const sign = signed ? uploaded.at(-1)! : undefined;
 
       // Ink's cart accepts broken designs, so the card has to render before it is sent.
-      const placed = placeMessage(design, message, render);
+      const placed = placeMessage(sign ? placeSignature(design, sign) : design, message, render);
       const fileData = buildFileData(placed, front, inside);
-      const pictures = await drawAllSides(card.id, placed, fileData);
+      const sides = await drawAllSides(card.id, placed, fileData);
 
       const text = placed.messageSide.text_objects!.text_object[0]!;
       const added = await client.post<{ item_id?: unknown }>('/cart', {
@@ -200,7 +219,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         category_id: String(category_id),
         item_type: 'cards',
         quantity: '1',
-        style_id: '0',
+        style_id: design.styleId,
         clear_cart: true,
         display_all_pids: false,
         is_magic_message: 0,
@@ -212,7 +231,7 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         message_font_type: '',
         message_font_id: '',
         message_photo_id: '',
-        signature_photo_id: '',
+        signature_photo_id: sign?.id ?? '',
         customization_finish_id: '0',
         customization_diecut_id: '0',
         ucd_die_cut_id: '0',
@@ -240,13 +259,13 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
         price_usd: usd(item.price),
         next: NOT_ORDERED,
       });
-      return { ...result, content: [...result.content, ...pictures] };
+      return { ...result, content: [...result.content, ...sides] };
     },
   );
 
   registerUploadSlotsTool(server, {
     name: UPLOAD_SLOT_TOOL,
-    consumers: 'ink_prepare_card (`photos[].blobKey` or `inside_photo.blobKey`); the stored copy is deleted once the card is in the cart',
+    consumers: 'ink_prepare_card (`photos[].blobKey`, `inside_photo.blobKey` or `signature.blobKey`); the stored copy is deleted once the card is in the cart',
     allowedMime: PHOTO_MIME_TYPES,
     maxBytes: MAX_PHOTO_BYTES,
     noStoreHint: 'On a local install, put the photo in the upload folder (INK_UPLOAD_DIR) and pass its `path` instead.',
