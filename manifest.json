@@ -212,6 +212,42 @@
     {
       "name": "ink_list_group_types",
       "description": "List group types used to organize card products"
+    },
+    {
+      "name": "ink_get_account",
+      "description": "Your Ink Cards account: profile, credit/rewards balances, address-book size and return address (read-only; credentials never returned)"
+    },
+    {
+      "name": "ink_list_address_book",
+      "description": "Your Ink Cards address book: saved contacts with their group and occasions (each with a corrected next date) (read-only)"
+    },
+    {
+      "name": "ink_get_contact",
+      "description": "One Ink Cards contact by id, from ink_list_address_book: address, group and saved occasions (read-only)"
+    },
+    {
+      "name": "ink_list_occasions",
+      "description": "Upcoming occasions/reminders across your address book, sorted by corrected next date (read-only)"
+    },
+    {
+      "name": "ink_list_orders",
+      "description": "Your Ink Cards orders: status, recipient, estimated dates and Ink's own cancellation-window flag (read-only)"
+    },
+    {
+      "name": "ink_get_order",
+      "description": "One Ink Cards order by id, from ink_list_orders, with per-item print statuses (read-only)"
+    },
+    {
+      "name": "ink_search_cards",
+      "description": "Find card designs in a category (id, title, price, photo-slot count), or get search suggestions for a text query (read-only)"
+    },
+    {
+      "name": "ink_get_card",
+      "description": "One card design by category_id + product_id: title, price, photo-slot count and colour options (read-only)"
+    },
+    {
+      "name": "ink_upsert_contact",
+      "description": "Create or update a saved Ink Cards contact (confirm-gated; prepares the address book only, never checkout or payment)"
     }
   ]
 }

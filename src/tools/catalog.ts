@@ -1,7 +1,16 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import { familyMeta, summarizeCategories, viewArg, viewResponse, withoutSensitiveSettings } from './_shared.js';
+import {
+  annotateEventTypes,
+  appSettingsResponse,
+  familyMeta,
+  summarizeCategories,
+  summarizeCountries,
+  today,
+  viewArg,
+  viewResponse,
+} from './_shared.js';
 
 // The read/discover (🟢) surface, limited to endpoints CONFIRMED LIVE against
 // the owner's session and callable with base params alone (ENDPOINTS.md). Every
@@ -23,14 +32,22 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
         'exist. `hidden` marks a category Ink flags as hidden. Read-only.',
       inputSchema: z.object({
         view: viewArg(
-          'compact summarises each category; "full" returns the whole payload with every product, ' +
-            'about 750,000 characters, so ask for it only when the summary is not enough.',
+          'compact summarises each category and, where a subtitle names a date, adds ends/past; ' +
+            '"full" returns the whole payload with every product, about 750,000 characters, so ask ' +
+            'for it only when the summary is not enough.',
         ),
+        include_past: z
+          .boolean()
+          .default(true)
+          .describe('Compact view only: keep categories whose dated window has already passed. Default true.'),
       }),
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['greeting cards', 'cards', 'card categories'] }),
     },
-    async ({ view }) => viewResponse(view, await client.get('/category/list'), summarizeCategories),
+    async ({ view, include_past }) =>
+      viewResponse(view, await client.get('/category/list'), (d) =>
+        summarizeCategories(d, { today: today(), includePast: include_past }),
+      ),
   );
 
   server.registerTool(
@@ -59,18 +76,31 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
       annotations: READONLY,
       _meta: familyMeta('lookup'),
     },
-    async ({ view }) => viewResponse(view, withoutSensitiveSettings(await client.post('/appsettings'))),
+    async ({ view }) => appSettingsResponse(view, await client.post('/appsettings')),
   );
 
   server.registerTool(
     'ink_list_countries',
     {
-      description: 'List the countries Ink Cards supports (shipping/addressing). Read-only.',
-      inputSchema: viewInput,
+      description:
+        'List the countries Ink Cards supports (shipping/addressing). By default a short list ' +
+        '(name, code, delivery timing, whether it has states); pass a country name or ISO code to ' +
+        'get that one country\'s states instead. Read-only.',
+      inputSchema: z.object({
+        view: viewArg(
+          'compact returns the short country list (or one country\'s states when `country` is set); ' +
+            '"full" returns Ink\'s whole ~30 KB payload with every state and city.',
+        ),
+        country: z
+          .string()
+          .optional()
+          .describe('A country name or ISO code (e.g. "US"): return that country\'s states only.'),
+      }),
       annotations: READONLY,
       _meta: familyMeta('lookup'),
     },
-    async ({ view }) => viewResponse(view, await client.post('/countries')),
+    async ({ view, country }) =>
+      viewResponse(view, await client.post('/countries'), (d) => summarizeCountries(d, country)),
   );
 
   server.registerTool(
@@ -78,12 +108,14 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
     {
       description:
         'List Ink Cards event types (birthday, holiday, thank-you, …) used to tag and filter ' +
-        'cards. Read-only.',
+        'cards. Compact view adds a corrected next_date for each holiday (Ink hardcodes one stale ' +
+        'date per holiday) and flags ink_date_suspect where Ink disagrees. Read-only.',
       inputSchema: viewInput,
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['card occasions', 'occasions'] }),
     },
-    async ({ view }) => viewResponse(view, await client.post('/event_type/list')),
+    async ({ view }) =>
+      viewResponse(view, await client.post('/event_type/list'), (d) => annotateEventTypes(d, today())),
   );
 
   server.registerTool(

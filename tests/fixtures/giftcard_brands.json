@@ -1,0 +1,29 @@
+{
+ "result": "ok",
+ "success": true,
+ "message": "Happy holidays from our family to yours!",
+ "thread_key": "REDACTED",
+ "data": [
+  {
+   "id": "2119",
+   "brand_name": "Academy Sports & Outdoors",
+   "subscription": 0,
+   "brand_image": "https://preview.example.com/card.png",
+   "parent_brand_id": ""
+  },
+  {
+   "id": "2120",
+   "brand_name": "Ace Hardware",
+   "subscription": 0,
+   "brand_image": "https://preview.example.com/card.png",
+   "parent_brand_id": ""
+  },
+  {
+   "id": "2121",
+   "brand_name": "Aéropostale",
+   "subscription": 0,
+   "brand_image": "https://preview.example.com/card.png",
+   "parent_brand_id": ""
+  }
+ ]
+}

@@ -10,7 +10,9 @@ import { VERSION, SERVER_NAME } from '../src/version.js';
 
 const root = join(import.meta.dirname, '..');
 
-// The tools the server actually registers (healthcheck + the catalog surface).
+// The tools the server actually registers (healthcheck + auth + the catalog
+// and account surfaces). Keep in step with manifest.json#tools and the README
+// roster; the surface lint on the bundle enforces the same set.
 const REGISTERED = [
   'ink_healthcheck',
   'ink_begin',
@@ -21,6 +23,15 @@ const REGISTERED = [
   'ink_list_countries',
   'ink_list_event_types',
   'ink_list_group_types',
+  'ink_get_account',
+  'ink_list_address_book',
+  'ink_get_contact',
+  'ink_list_occasions',
+  'ink_list_orders',
+  'ink_get_order',
+  'ink_search_cards',
+  'ink_get_card',
+  'ink_upsert_contact',
 ];
 
 describe('packaging', () => {

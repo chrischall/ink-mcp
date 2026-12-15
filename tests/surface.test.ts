@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -12,16 +12,21 @@ import {
 import type { InkClient } from '../src/client.js';
 import { registerAuthTools } from '../src/tools/auth.js';
 import { registerCatalogTools } from '../src/tools/catalog.js';
+import { registerAccountTools } from '../src/tools/account.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
-  listRegisteredTools([registerHealthcheckTools, registerAuthTools, registerCatalogTools].map((r) => (s) => r(s, none)));
+  listRegisteredTools(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools].map(
+      (r) => (s) => r(s, none),
+    ),
+  );
 
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(18);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -29,13 +34,22 @@ describe('_meta.mint context-group hints', () => {
     const { byIntent, canonical } = mintHintReport(await served(), { prefix: 'ink', domain: 'family' });
     expect(Object.fromEntries(Object.entries(byIntent).map(([k, v]) => [k, [...v].sort()]))).toEqual({
       lookup: [
+        'ink_get_account',
         'ink_get_app_settings',
+        'ink_get_card',
+        'ink_get_contact',
+        'ink_get_order',
+        'ink_list_address_book',
         'ink_list_apps',
         'ink_list_categories',
         'ink_list_countries',
         'ink_list_event_types',
         'ink_list_group_types',
+        'ink_list_occasions',
+        'ink_list_orders',
+        'ink_search_cards',
       ],
+      change: ['ink_upsert_contact'],
       other: ['ink_begin', 'ink_login'],
     });
     // A card catalog answers no what's-new / what's-due / what's-on question.
@@ -57,9 +71,15 @@ describe('the catalog view', () => {
   ])('%s drops image URLs by default and returns everything for view: full', async (tool) => {
     const h = await createTestHarness((s) => registerCatalogTools(s, client));
     const compact = await h.callTool(tool);
-    expect(parseToolResult(compact)).toMatchObject({ success: true, rows: [{ id: 7, name: 'Birthday' }] });
+    // compact strips the success envelope (bug #2) and media URLs (bug #1).
+    expect(parseToolResult(compact)).toMatchObject({ rows: [{ id: 7, name: 'Birthday' }] });
+    expect(JSON.stringify(parseToolResult(compact))).not.toContain('success');
     expect(JSON.stringify(compact)).not.toContain('cdn.example.com');
-    expect(parseToolResult(await h.callTool(tool, { view: 'full' }))).toEqual(payload);
+    // full is untouched for ordinary reads; app settings is never guaranteed
+    // byte-identical (it is always redacted), so assert it still carries the URL.
+    const full = parseToolResult(await h.callTool(tool, { view: 'full' }));
+    if (tool === 'ink_get_app_settings') expect(JSON.stringify(full)).toContain('cdn.example.com');
+    else expect(full).toEqual(payload);
     await h.close();
   });
 });
@@ -67,6 +87,13 @@ describe('the catalog view', () => {
 // Shape captured live 2026-12-14, where the payload is ~740,000 characters:
 // every filter repeats its whole product list.
 describe('ink_list_categories in compact view', () => {
+  // Freeze "today" so the subtitle past/ends computation is deterministic.
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-14T12:00:00Z'));
+  });
+  afterAll(() => vi.useRealTimers());
+
   const category = (over: object) => ({
     id: '3', title: 'Birthday', subtitle: '', thumb_url: 'https://cdn.example.com/t.png', hidden: 0,
     products: ['11', '12'], product_details: [{ id: 11 }],
@@ -90,11 +117,32 @@ describe('ink_list_categories in compact view', () => {
     expect(await list(payload)).toEqual({
       categories: [
         { id: '3', title: 'Birthday', product_count: 2, filters: ['Humor'] },
-        { id: '9', title: 'Holiday', subtitle: 'December 4-12', hidden: true, product_count: 2, filters: ['Humor'] },
+        {
+          id: '9',
+          title: 'Holiday',
+          subtitle: 'December 4-12',
+          ends: '2026-12-12',
+          past: true,
+          hidden: true,
+          product_count: 2,
+          filters: ['Humor'],
+        },
       ],
       gift_categories: [{ id: 3, title: 'Candy' }],
     });
     expect(await list(payload, { view: 'full' })).toEqual(payload);
+  });
+
+  it('include_past:false drops a category whose window has closed', async () => {
+    const payload = {
+      success: true,
+      categories: [
+        category({ id: '9', title: 'Holiday', subtitle: 'December 4-12' }),
+        category({ id: '3', title: 'Birthday', subtitle: '' }),
+      ],
+    };
+    const out = (await list(payload, { include_past: false })) as { categories: Array<{ id: string }> };
+    expect(out.categories.map((c) => c.id)).toEqual(['3']);
   });
 
   it('copes with a category or a payload that lacks the optional lists', async () => {
@@ -111,6 +159,8 @@ describe('ink_get_app_settings', () => {
   const settings = {
     success: true,
     search_enabled: '1',
+    // Matches the `password` rule and is dropped — a false positive on a flag,
+    // accepted because the rule errs toward dropping (noted in the PR).
     pca_refund_after_password: '1',
     calendar_reminder_config: '{"keywords":"birthday"}',
     legal_urls: '{"privacy_url":"https://example.com/privacy"}',
@@ -130,12 +180,37 @@ describe('ink_get_app_settings', () => {
     return out;
   };
 
-  it.each([{}, { view: 'full' }])('leaves out the keys, secrets and user IDs Ink sends (%o)', async (args) => {
-    expect(await read({ ...settings, ...sensitive }, args)).toEqual(settings);
+  // Both views drop the secrets/keys/merchant-id/staff-ids and parse the
+  // JSON-encoded string values into structured data (bug #1). Compact also
+  // strips the success envelope (bug #2); full keeps it.
+  const structured = {
+    search_enabled: '1',
+    calendar_reminder_config: { keywords: 'birthday' },
+    legal_urls: { privacy_url: 'https://example.com/privacy' },
+  };
+
+  it('full view keeps the envelope but drops every sensitive field, parsing nested JSON', async () => {
+    expect(await read({ ...settings, ...sensitive }, { view: 'full' })).toEqual({
+      success: true,
+      ...structured,
+    });
+  });
+
+  it('compact view also strips the success envelope', async () => {
+    expect(await read({ ...settings, ...sensitive }, {})).toEqual(structured);
+  });
+
+  it('drops a CDN URL nested inside a JSON-string value in compact', async () => {
+    const out = await read(
+      { success: true, deals_thumbnail_overlay_info: '{"img":"https://cdn.x/o.png","label":"Sale"}' },
+      {},
+    );
+    expect(out).toEqual({ deals_thumbnail_overlay_info: { label: 'Sale' } });
   });
 
   it('copes with an empty payload', async () => {
     expect(await read(null, {})).toEqual({});
+    expect(await read(null, { view: 'full' })).toEqual({});
   });
 });
 
