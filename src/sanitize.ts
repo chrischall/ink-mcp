@@ -32,6 +32,7 @@ const ALLOW_NAMES = new Set(
     'event_type_id',
     'relationship_id',
     'order_id',
+    'reference_id',
     'recipient_id',
     'contact_id',
     'address_id',

@@ -119,6 +119,9 @@ describe('ink_list_orders / ink_get_order', () => {
     expect(o).toHaveProperty('can_cancel');
     expect(o).toHaveProperty('status_text');
     expect(o.recipient).toMatchObject({ name: expect.any(String) });
+    // reference_id ends in _id but is an order reference, not a secret: the
+    // recursive sanitizer must keep it (it is on the ALLOW list).
+    expect(o.reference_id).toBeTruthy();
   });
 
   it('gets one order by id and errors on an unknown id', async () => {
@@ -335,23 +338,35 @@ describe('ink_upsert_contact (confirm-gated write)', () => {
     return { client: { get: vi.fn(), post } as unknown as InkClient, post };
   }
 
-  it('previews without writing, then creates via recipient/create on confirm', async () => {
+  it('previews without writing, then creates via /addressbook/create on confirm', async () => {
     const { client, post } = writeClient();
     const h = await createTestHarness((s) => registerAccountTools(s, client));
-    const preview = await confirmPreview(h, 'ink_upsert_contact', { firstname: 'Ada', city: 'Springfield' });
+    const args = { name: 'Ada Lovelace', city: 'Springfield', street2: '' };
+    const preview = await confirmPreview(h, 'ink_upsert_contact', args);
     expect(preview.confirmToken).toBeTruthy();
     expect(post).not.toHaveBeenCalled(); // phase 1 sends nothing
-    const done = await callConfirmed(h, 'ink_upsert_contact', { firstname: 'Ada', city: 'Springfield' });
-    expect(post).toHaveBeenCalledWith('/recipient/create', expect.objectContaining({ firstname: 'Ada', city: 'Springfield' }));
+    const done = await callConfirmed(h, 'ink_upsert_contact', args);
+    expect(post).toHaveBeenCalledWith(
+      '/addressbook/create',
+      expect.objectContaining({ name: 'Ada Lovelace', city: 'Springfield', forced: false, you: 0, ra_name_hidden: false }),
+    );
+    // No stray recipient/* path, no update id, and empty fields are dropped.
+    const [, body] = post.mock.calls[0]!;
+    expect(body).not.toHaveProperty('id');
+    expect(body).not.toHaveProperty('street1');
+    expect(body).not.toHaveProperty('street2');
     expect(textOf(done)).toMatch(/Ada|555/);
     await h.close();
   });
 
-  it('updates by contact_id via recipient/update (name-less label falls back)', async () => {
+  it('updates by contact_id via /addressbook/update, keying on id', async () => {
     const { client, post } = writeClient();
     const h = await createTestHarness((s) => registerAccountTools(s, client));
-    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
-    expect(post).toHaveBeenCalledWith('/recipient/update', expect.objectContaining({ id: '42', city: 'Durham' }));
+    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham', relationship_id: 7 });
+    expect(post).toHaveBeenCalledWith(
+      '/addressbook/update',
+      expect.objectContaining({ id: '42', city: 'Durham', relationship_id: 7 }),
+    );
     await h.close();
   });
 
@@ -367,7 +382,7 @@ describe('ink_upsert_contact (confirm-gated write)', () => {
   it('writes nothing when the confirmation is declined', async () => {
     const { client, post } = writeClient();
     const h = await createTestHarness((s) => registerAccountTools(s, client), ELICIT_DECLINE);
-    await h.callTool('ink_upsert_contact', { firstname: 'Ada' });
+    await h.callTool('ink_upsert_contact', { name: 'Ada Lovelace' });
     expect(post).not.toHaveBeenCalled();
     await h.close();
   });

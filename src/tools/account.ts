@@ -369,36 +369,36 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
   registerContactWrite(server, client);
 }
 
-// The address-book fields a contact carries, as seen in /addressbook/read.
-// recipient/create and recipient/update are expected to accept the same names.
-const CONTACT_FIELDS = [
-  'firstname',
-  'lastname',
-  'salutation',
-  'company',
-  'street1',
-  'street2',
-  'city',
-  'state',
-  'postalcode',
-  'country',
-] as const;
+// The contact write fields, captured from the Ink Cards app's own
+// /addressbook/create and /addressbook/update requests (build 8214, 2026-12-14).
+// `name` is a single full-name string — the server splits it into
+// firstname/lastname in the response. street2 is omitted when empty.
+const CONTACT_FIELDS = ['name', 'street1', 'street2', 'city', 'state', 'postalcode', 'country'] as const;
 
-// Build the request body from the provided fields, dropping anything absent.
+// Build the request body from the provided fields, matching the app's observed
+// shape: the contact fields (empties dropped), an optional relationship_id, and
+// the app-internal flags the app always sends — forced:false keeps Ink's own
+// address verification (it still saves and reports any suggestions), you:0 marks
+// an ordinary contact (not the return address), ra_name_hidden:false shows the
+// name. On update, `id` names the contact to change.
 function contactBody(args: Record<string, unknown>): Record<string, unknown> {
   const body: Record<string, unknown> = {};
-  if (typeof args.contact_id === 'string') body.id = args.contact_id;
-  for (const f of CONTACT_FIELDS) if (args[f] !== undefined) body[f] = args[f];
+  if (typeof args.contact_id === 'string' && args.contact_id.length > 0) body.id = args.contact_id;
+  for (const f of CONTACT_FIELDS) if (args[f] !== undefined && args[f] !== '') body[f] = args[f];
+  if (args.relationship_id !== undefined) body.relationship_id = args.relationship_id;
+  body.ra_name_hidden = false;
+  body.you = 0;
+  body.forced = false;
   return body;
 }
 
 /**
  * `ink_upsert_contact` — the one confirm-gated write. It creates a saved
- * contact (`recipient/create`) or updates one by id (`recipient/update`); both
- * paths are confirmed, but their request field names are INFERRED from the
- * read shape and have NOT been live-tested. Nothing is sent until the user
- * confirms (warapp-style preview -> confirmToken -> confirm). Prepare-only: it
- * never touches checkout, payment or the order.
+ * contact (`/addressbook/create`) or updates one by id (`/addressbook/update`).
+ * The endpoint and request field names were captured from the Ink Cards app's
+ * own requests (build 8214); the tool sends the same shape. Nothing is sent
+ * until the user confirms (warapp-style preview -> confirmToken -> confirm).
+ * Prepare-only: it never touches checkout, payment or the order.
  */
 function registerContactWrite(server: McpServer, client: InkClient): void {
   server.registerTool(
@@ -406,24 +406,26 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
     {
       description:
         'Create a new Ink Cards contact, or update an existing one by contact_id (from ' +
-        'ink_list_address_book). Prepares the address book only; it never places or pays for an order. ' +
-        'UNVERIFIED: the recipient/create and recipient/update request shapes are inferred from read ' +
-        'data and have not been tested live — review the preview before confirming. ' +
+        'ink_list_address_book). A new contact needs a name and address. Prepares the address book ' +
+        'only; it never places or pays for an order. Ink verifies the address server-side and may ' +
+        'return suggested corrections — review the result. ' +
         CONFIRM_FLOW_SENTENCE +
         ' ' +
         CONFIRM_INJECTION_RULE,
       inputSchema: z.object({
         contact_id: z.string().optional().describe('Omit to create; pass a contact_id to update that contact.'),
-        firstname: z.string().optional(),
-        lastname: z.string().optional(),
-        salutation: z.string().optional().describe('Display name, e.g. "Mom & Dad".'),
-        company: z.string().optional(),
+        name: z.string().optional().describe('The contact\'s full name, e.g. "Ada Lovelace" or "Mom & Dad". Required when creating.'),
         street1: z.string().optional(),
         street2: z.string().optional(),
         city: z.string().optional(),
-        state: z.string().optional(),
-        postalcode: z.string().optional(),
-        country: z.string().optional(),
+        state: z.string().optional().describe('State / province, e.g. "NC".'),
+        postalcode: z.string().optional().describe('Postal / ZIP code.'),
+        country: z.string().optional().describe('Country name, e.g. "United States".'),
+        relationship_id: z
+          .number()
+          .int()
+          .optional()
+          .describe('Optional relationship id (from an existing contact in ink_list_address_book).'),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -431,24 +433,23 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
     },
     async (args, ctx) => {
       const isUpdate = typeof args.contact_id === 'string' && args.contact_id.length > 0;
-      if (!isUpdate && !args.firstname && !args.lastname) {
-        throw new McpToolError('ink-mcp: a new contact needs at least a firstname or lastname.', {
-          hint: 'Pass firstname (and/or lastname), plus the address fields you want to save.',
+      if (!isUpdate && !args.name) {
+        throw new McpToolError('ink-mcp: a new contact needs a name.', {
+          hint: 'Pass name (the full name), plus the address fields you want to save.',
         });
       }
       const body = contactBody(args as Record<string, unknown>);
-      const path = isUpdate ? '/recipient/update' : '/recipient/create';
-      const label = [args.firstname, args.lastname].filter(Boolean).join(' ') || String(args.salutation ?? 'contact');
+      const path = isUpdate ? '/addressbook/update' : '/addressbook/create';
+      // When creating, name is required (checked above); when updating without a
+      // name, contact_id is the non-empty id that made isUpdate true.
+      const label = typeof args.name === 'string' && args.name ? args.name : `contact ${args.contact_id}`;
       const gate = await confirmWrite(ctx, {
         tool: 'ink_upsert_contact',
         action: isUpdate ? 'ink.contact.update' : 'ink.contact.create',
-        summary: `${isUpdate ? 'Update' : 'Create'} contact ${label}`,
+        summary: `${isUpdate ? 'Update' : 'Create'} ${label}`,
         account: undefined,
         target: isUpdate ? String(args.contact_id) : '',
         request: { method: 'POST', path, body },
-        preview: {
-          note: 'Request shape inferred from read data, not live-tested; verify it looks right before confirming.',
-        },
         confirmToken: args.confirmToken,
       });
       if (gate) return gate;

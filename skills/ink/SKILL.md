@@ -84,7 +84,7 @@ Start with `ink_healthcheck` to confirm the credential and signer are working; w
 - `ink_list_occasions` — upcoming occasions across the address book, each with a corrected next date, sorted.
 - `ink_list_orders` / `ink_get_order` — order status, recipient, estimated dates and the `can_cancel` window flag.
 
-Those are all read-only. One write, confirm-gated: `ink_upsert_contact` creates or updates a saved contact (preview, then confirm). It is prepare-only — it never places or pays for an order — and its request shape is inferred from read data and not yet live-tested, so check the preview before confirming. Deleting a contact, saving occasions and drafts await confirmed endpoints.
+Those are all read-only. One write, confirm-gated: `ink_upsert_contact` creates (needs a name and address) or updates a saved contact (preview, then confirm). It is prepare-only — it never places or pays for an order — and posts to `/addressbook/create` / `/addressbook/update`, whose shapes were captured from the Ink app; Ink verifies the address server-side and may suggest corrections, so check the result. Deleting a contact and saving occasions have verified endpoints and may follow; drafts and checkout stay excluded.
 
 Each read takes `view`: the default `compact` drops image and media URLs (and, for the account reads, projects a summary), and `full` returns everything Ink sent. For `ink_list_categories`, `compact` is a short summary and `full` is about 750,000 characters, so avoid `full` there. `ink_get_app_settings` and `ink_get_account` leave out keys, secrets, tokens and user IDs in both views.
 
