@@ -13,12 +13,13 @@ import type { InkClient } from '../src/client.js';
 import { registerAuthTools } from '../src/tools/auth.js';
 import { registerCatalogTools } from '../src/tools/catalog.js';
 import { registerAccountTools } from '../src/tools/account.js';
+import { registerContactTools } from '../src/tools/contacts.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
   listRegisteredTools(
-    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools].map(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools].map(
       (r) => (s) => r(s, none),
     ),
   );
@@ -26,7 +27,7 @@ const served = () =>
 describe('_meta.mint context-group hints', () => {
   it('every served tool but the healthcheck carries a valid family hint', async () => {
     const tools = await served();
-    expect(tools).toHaveLength(18);
+    expect(tools).toHaveLength(24);
     expectMintHintContract(tools, { prefix: 'ink', domain: 'family' });
   });
 
@@ -45,11 +46,19 @@ describe('_meta.mint context-group hints', () => {
         'ink_list_countries',
         'ink_list_event_types',
         'ink_list_group_types',
+        'ink_list_message_ideas',
         'ink_list_occasions',
         'ink_list_orders',
         'ink_search_cards',
       ],
-      change: ['ink_upsert_contact'],
+      change: [
+        'ink_add_contact_to_group',
+        'ink_delete_contact',
+        'ink_delete_occasion',
+        'ink_remove_contact_from_group',
+        'ink_upsert_contact',
+        'ink_upsert_occasion',
+      ],
       other: ['ink_begin', 'ink_login'],
     });
     // A card catalog answers no what's-new / what's-due / what's-on question.
@@ -242,5 +251,46 @@ describe('the mint.yaml sign-in flow matches the tools it names', () => {
     expect(fields).not.toContain('INK_PASSWORD');
     expect(mint.env.map((e) => e.name)).not.toContain('INK_PASSWORD');
     expect(capture.into).toBe('INK_PRINCIPAL');
+  });
+});
+
+describe('ink_list_message_ideas', () => {
+  const payload = {
+    success: true,
+    data: [
+      { category_id: 68, category_name: 'Cinco de Mayo', sentiment_messages: [] },
+      { category_id: 1 },
+      {
+        category_id: 3, category_name: 'Birthday',
+        sentiment_messages: [
+          { id: 1, sentiment_category: 'Funny ', messages: [{ id: 9, message_text: 'Example one' }, { id: 10, message_text: 'Example two' }] },
+          { id: 2 },
+        ],
+      },
+    ],
+  };
+  const ideas = async (args: object, data: unknown = payload) => {
+    const client = { get: vi.fn(async () => data) } as unknown as InkClient;
+    const h = await createTestHarness((s) => registerCatalogTools(s, client));
+    const res = (await h.callTool('ink_list_message_ideas', { ...args })) as { isError?: boolean };
+    await h.close();
+    expect(client.get).toHaveBeenCalledWith('/api/v1/sentiment/list');
+    return res.isError ? JSON.stringify(res) : parseToolResult(res as never);
+  };
+
+  it('lists the categories that have messages', async () => {
+    expect(await ideas({})).toEqual({ categories: [{ id: 3, name: 'Birthday', themes: ['Funny'], message_count: 2 }] });
+  });
+
+  it('returns the messages of one category, by name or id', async () => {
+    const expected = { id: 3, name: 'Birthday', themes: [{ theme: 'Funny', messages: ['Example one', 'Example two'] }] };
+    expect(await ideas({ category: 'birthday' })).toEqual(expected);
+    expect(await ideas({ category: '3' })).toEqual(expected);
+  });
+
+  it('says when a category has no messages, and returns everything for view: full', async () => {
+    expect(await ideas({ category: 'Cinco de Mayo' })).toMatch(/no message ideas for \\"Cinco de Mayo/);
+    expect(await ideas({ category: 'Birthday' }, null)).toMatch(/no message ideas/);
+    expect(await ideas({ view: 'full' })).toEqual(payload);
   });
 });

@@ -59,17 +59,23 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_list_countries` | List supported countries for shipping/addressing. |
 | `ink_list_event_types` | List event types (birthday, holiday, …) used to tag cards. |
 | `ink_list_group_types` | List group types used to organize card products. |
+| `ink_list_message_ideas` | Ink's suggested messages to write in a card, by category and theme. |
 | `ink_get_account` | Your account: profile, credit/rewards balances and address summary. Credentials are never returned, even in `view: "full"`. |
 | `ink_list_address_book` | Your saved contacts with their group (Family, Friends, …) and occasions (each with a corrected next date). |
 | `ink_get_contact` | One contact by id (from `ink_list_address_book`). |
 | `ink_list_occasions` | Upcoming occasions/reminders across the address book, sorted by next date. |
-| `ink_list_orders` | Your orders: status, recipient, estimated dates and Ink's own `can_cancel` window flag. |
+| `ink_list_orders` | Your orders: status, recipient, estimated dates and Ink's own `can_cancel` window flag. Canceled orders only with `include_canceled`. |
 | `ink_get_order` | One order by id (from `ink_list_orders`), with per-item print statuses. |
 | `ink_search_cards` | Find card designs in a category (id, title, price, photo-slot count), or get search suggestions for a text query. |
 | `ink_get_card` | One card design by category_id + product_id. |
-| `ink_upsert_contact` | Create a saved contact (needs name, street, city and postal code), or update one and keep every field you leave out. Confirm-gated (preview → confirm). The endpoints and fields were captured from the Ink app (build 8214); no write has been made through this server yet. |
+| `ink_upsert_contact` | Create a saved contact (needs name, street, city and postal code), or update one and keep every field you leave out. Confirm-gated (preview → confirm). |
+| `ink_delete_contact` | Delete a saved contact with its occasions and groups. Cannot be undone. Confirm-gated. |
+| `ink_upsert_occasion` | Add an occasion (birthday, anniversary, holiday) to a contact, or move a saved one to another date. Confirm-gated. |
+| `ink_delete_occasion` | Remove a saved occasion from a contact. Confirm-gated. |
+| `ink_add_contact_to_group` | Add a contact to a group such as Family or Friends. Confirm-gated. |
+| `ink_remove_contact_from_group` | Take a contact out of a group. Confirm-gated. |
 
-All reads offer `view: "compact"` (default) and `view: "full"`. `ink_upsert_contact` is the only write and the only tool that mutates anything; it is prepare-only and never touches checkout, payment or the order. Two more prepare-only writes have endpoints captured from the app and may follow — deleting a contact (`/addressbook/delete`) and saving an occasion (`/addressbook/event/create`). Checkout/payment/fraud endpoints are intentionally excluded.
+All reads offer `view: "compact"` (default) and `view: "full"`. The six confirm-gated tools are the only writes. They change the address book and nothing else: no cart, checkout, payment or order. Checkout/payment/fraud endpoints are intentionally excluded.
 
 ## Changes since 0.1.0
 

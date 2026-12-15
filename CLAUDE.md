@@ -47,6 +47,15 @@ A 200 is not success: Ink reports failures as `success: false`, or as a `result`
 - **`/category/list` is about 750,000 characters**, hence `summarizeCategories`. The other reads are 1,000 to 27,000.
 - **`/appsettings` includes a debug secret, SDK keys and a list of staff user IDs.** `appSettingsResponse` (via `redactSensitiveDeep` in `src/sanitize.ts`) drops them by name in both views. Never pass that payload through raw, and never print or commit the values.
 
+Address-book writes (each accepted live 2026-12-15, on a contact made for the test and deleted afterwards):
+
+- **`/addressbook/update` refuses a partial contact** ("Address 1 is required."), so an update sends the whole saved record.
+- **`/addressbook/event/delete` and `/addressbook/group/delete` need both `addressbook_id` and the entry's own `id`.** For a group that is the membership's id, not `group_type_id`.
+- **One birthday per contact, several anniversaries** (`is_multiple` in `/event_type/list`). Ink refuses a second birthday and an impossible date.
+- **`/order/list` leaves canceled orders out** unless `include_canceled: 1`. Page 0 and page 1 are the same page.
+
+The compact view drops every `*_id` field that is not in `ALLOW_NAMES` (`src/sanitize.ts`). A new tool argument that comes from a read needs its name added there.
+
 Still assumptions: what Ink answers for a locked account, and whether an expired session looks like one that never signed in (`is_authenticated: false`).
 
 ### Making a card (the app's own traffic, 2026-12-15)
