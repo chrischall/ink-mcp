@@ -84,7 +84,7 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - **`raster_objects` has one entry per color**, in the same order on every side, and the front's `text_color` goes to its text fields (live 2026-12-15). Over half of 301 cards have 2 to 5. Names can be blank, repeated, or a wording ("Merry Christmas").
 - **`style_id` carries the color**: the entry's `subproduct_option_id`, or `0` for the default. `GET /cart` returns it as `subproduct_option_id`, but Ink accepts any value there. The color that prints comes from `file_data`.
 - **A signature is a photo in the message side's `is_signature` asset**: `file` is the photo id, and `signed_url` must go, or Ink draws the "Tap to sign" prompt. Ink scales it to the box's width and cuts off the rest, so `placeSignature` makes the box fit the picture. `signature_photo_id` is what makes `GET /cart` return it, as `sign`.
-- Saved signatures are at `/api/v1/signature/list`. The test account had none, so the shape of an entry is unknown and nothing uses it.
+- **Saved signatures are `POST /api/v1/signature/list`, `/create` and `/delete`** (live 2026-12-15, with an invented one, deleted afterwards). `create` needs only `photo_id`; `delete` needs `signature_id`. An entry's `photo_id` and `photo_url` (the original) are all a card needs, so using one uploads nothing. The app also sends `pen_color` and `pen_size`, and has an `/update` that is not used here.
 
 Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: whether the app sends more than `txt` for front text; how the app itself sends a color or signature; whether a card that previews well also prints well, because nothing was ever ordered.
 

@@ -47,6 +47,7 @@ function fakeInk(o: Fake = {}) {
     },
     async post(path: string, body: Record<string, any>) {
       calls.push({ path, body });
+      if (path === '/api/v1/signature/list') return { signatures: [{ signature_id: 5, photo_id: 50, photo_url: 'https://photos.test/s.0.0.0.png' }] };
       if (path === '/product/list') return { products: [{ id: 12857, name: 'Breakdance Gpa' }] };
       if (path === '/design.uucd_templates') return templatesReply({ bareFront: o.bare, unsignable: o.unsignable });
       if (path === '/design.ink_make_text2') {
@@ -235,6 +236,28 @@ describe('color and signature', () => {
     const body = sent('/cart')[0]!.body!;
     expect(body).toMatchObject({ style_id: '3868', signature_photo_id: 'id-sign.png', inner_images_photo_ids: [null] });
     expect(side(body, 1).asset_objects.asset_object[1]).toMatchObject({ file: 'id-sign.png', w: 235, h: 23.5 });
+    await h.close();
+  });
+
+  it('signs with a saved signature, without uploading it', async () => {
+    const { h, sent, calls } = await open({ bare: true });
+    const args = { ...CARD, signature: { signature_id: 5 } };
+    expect(JSON.stringify(await confirmPreview(h, 'ink_prepare_card', args))).toContain('in the Ink cart, signed with the saved signature');
+    await callConfirmed(h, 'ink_prepare_card', args);
+    const body = sent('/cart')[0]!.body!;
+    expect(body.signature_photo_id).toBe('50');
+    expect(side(body, 1).asset_objects.asset_object[1]).toMatchObject({ file: '50' });
+    expect(calls.some((c) => c.path.startsWith('upload'))).toBe(false);
+    await h.close();
+  });
+
+  it.each([
+    ['an unknown saved signature', { signature_id: 6 }, /no saved signature with id 6/],
+    ['a saved signature and a picture together', { signature_id: 5, path: 'sign.png' }, /both a saved signature/],
+    ['a saved signature and an upload together', { signature_id: 5, blobKey: 'k' }, /both a saved signature/],
+  ])('refuses %s', async (_n, signature, re) => {
+    const { h } = await open({ bare: true });
+    expect(textOf((await h.callTool('ink_prepare_card', { ...CARD, signature })) as never)).toMatch(re);
     await h.close();
   });
 
