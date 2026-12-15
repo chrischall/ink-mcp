@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -22,6 +22,7 @@ afterEach(() => {
 
 async function open(saved: unknown[] | null, stuck = false) {
   const calls: Array<{ path: string; body?: any }> = [];
+  const downloads: string[] = [];
   let list = saved;
   const client = {
     async post(path: string, body: any) {
@@ -39,10 +40,13 @@ async function open(saved: unknown[] | null, stuck = false) {
       calls.push({ path: 'upload' });
       return '70';
     },
-    downloadImage: async (url: string) => Buffer.from(url),
+    downloadImage: async (url: string) => {
+      downloads.push(url);
+      return Buffer.from(url);
+    },
   };
   const h = await createTestHarness((s) => registerSignatureTools(s, client as unknown as InkClient));
-  return { h, calls, wrote: () => calls.map((c) => c.path).filter((p) => !p.endsWith('/list')) };
+  return { h, calls, downloads, wrote: () => calls.map((c) => c.path).filter((p) => !p.endsWith('/list')) };
 }
 const shown = (r: unknown) =>
   (r as { content: Array<{ type: string; data?: string }> }).content.filter((c) => c.type === 'image').map((c) => Buffer.from(c.data!, 'base64').toString());
@@ -62,13 +66,14 @@ describe('saved signatures', () => {
     await h.close();
   });
 
-  it('uploads and saves one only after confirmation', async () => {
-    const { h, calls, wrote } = await open([]);
+  it('uploads and saves one only after confirmation, and shows the file without downloading it', async () => {
+    const { h, calls, downloads, wrote } = await open([]);
     expect(JSON.stringify(await confirmPreview(h, 'ink_save_signature', { path: 'sign.png' }))).toContain('Upload sign.png to Ink');
     expect(wrote()).toEqual([]);
     const r = await callConfirmed(h, 'ink_save_signature', { path: 'sign.png' });
     expect(parseToolResult(r as never)).toEqual({ saved: true, signature_id: 7 });
-    expect(shown(r)).toEqual(['https://photos.test/7.0.0.0.png']);
+    expect(shown(r)).toEqual([readFileSync(join(dir, 'sign.png')).toString()]);
+    expect(downloads).toEqual([]);
     expect(wrote()).toEqual(['upload', '/api/v1/signature/create']);
     expect(calls.find((c) => c.path.endsWith('/create'))!.body).toEqual({ photo_id: '70' });
     await h.close();

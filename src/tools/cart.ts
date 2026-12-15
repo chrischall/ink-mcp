@@ -7,6 +7,7 @@ import {
   messageOf as messageOfError,
 } from '@chrischall/mcp-utils';
 import { z } from 'zod';
+import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
 import { buildFileData, formatOf, placeFrontText, placeMessage, placeSignature, uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { cardDrawing } from './card-drawing.js';
@@ -58,7 +59,8 @@ export async function readCart(client: InkClient): Promise<CartItem[]> {
 }
 
 export function registerCartTools(server: McpServer, client: InkClient): void {
-  const { loadDesign, renderMessage, drawAllSides } = cardDrawing(client);
+  const { loadDesign, drawMessage, drawAllSides } = cardDrawing(client);
+  const { photoSizes } = cardCache(client);
 
   /**
    * Draw a card that is already in the cart. The cart does not return the
@@ -75,15 +77,15 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
     const texts = frontTextOf(item);
     const design = placeFrontText(empty, empty.frontText.map((_, i) => texts.get(i) ?? ''));
     const message = messageOf(item);
-    const { render } = await renderMessage(design, message);
+    const render = await drawMessage(design, message); // whether it fits was settled before it went in the cart
     const photoAt = async (placement: string): Promise<PlacedPhoto | undefined> => {
       const area = item.media_areas?.find((a) => a.placement === placement);
       if (!area?.photo_id) return undefined;
       // The size Ink links to has lost its EXIF orientation; the original (size 0) keeps it.
       const original = String(area.photo_url).replace(/\.\d+\.\d+\.\d+\.(\w+)$/, '.0.0.0.$1');
       if (!/\.0\.0\.0\.\w+$/.test(original)) throw refuse('could not read a photo on this card', 'The card itself is still in the cart.');
-      const bytes = await client.downloadImage(original);
-      return { id: String(area.photo_id), ...uprightImageSize(bytes) };
+      const id = String(area.photo_id);
+      return { id, ...(await photoSizes.read(id, async () => uprightImageSize(await client.downloadImage(original)))) };
     };
     const front = [];
     for (const i of design.photoSlots.keys()) front.push(await photoAt(`front_${i}`)); // one at a time: originals are large

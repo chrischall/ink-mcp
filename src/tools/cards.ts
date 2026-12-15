@@ -7,6 +7,7 @@ import {
 } from '@chrischall/mcp-utils';
 import { registerUploadSlotsTool } from '@chrischall/mcp-utils/export';
 import { z } from 'zod';
+import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
 import {
   FORMATS,
@@ -65,16 +66,22 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 
 export function registerCardTools(server: McpServer, client: InkClient): void {
   const { loadDesign, renderMessage, fillFront, drawSide, drawAllSides } = cardDrawing(client);
+  const cache = cardCache(client);
 
   async function loadCard(categoryId: string, productId: string, format: Format, color: string | undefined): Promise<{ card: Card; design: Design }> {
-    const list = await client.post<{ products?: Array<{ id?: unknown; name?: unknown }> }>('/product/list', {
-      category_id: categoryId,
+    const missing = () =>
+      refuse(`no card ${productId} in category ${categoryId}`, 'Find both ids with ink_search_cards; a card lives under one category.');
+    const names = await cache.names.read(categoryId, async () => {
+      const list = await client.post<{ products?: Array<{ id?: unknown; name?: unknown }> }>('/product/list', {
+        category_id: categoryId,
+      });
+      const products = list?.products ?? [];
+      if (products.length === 0) throw missing(); // thrown here, so an empty answer is not kept
+      return new Map(products.map((p) => [String(p.id), String(p.name)]));
     });
-    const found = list?.products?.find((p) => String(p.id) === productId);
-    if (!found) {
-      throw refuse(`no card ${productId} in category ${categoryId}`, 'Find both ids with ink_search_cards; a card lives under one category.');
-    }
-    return { card: { id: productId, name: String(found.name) }, design: await loadDesign(categoryId, productId, format, { color }) };
+    const name = names.get(productId);
+    if (name === undefined) throw missing();
+    return { card: { id: productId, name }, design: await loadDesign(categoryId, productId, format, { color }) };
   }
 
   const describe = (card: Card, design: Design, format: Format) => ({
@@ -209,7 +216,11 @@ export function registerCardTools(server: McpServer, client: InkClient): void {
       if (gate) return gate;
 
       const uploaded = [];
-      for (const [i, file] of files.entries()) uploaded.push({ id: await client.uploadPhoto(file), ...sizes[i]! });
+      for (const [i, file] of files.entries()) {
+        const id = await client.uploadPhoto(file);
+        uploaded.push({ id, ...sizes[i]! });
+        await cache.photoSizes.read(id, async () => sizes[i]!); // so ink_get_cart need not download it
+      }
       const front = uploaded.slice(0, photos.length);
       const inside = inside_photo ? uploaded[photos.length] : undefined;
       const sign = signed ? uploaded.at(-1) : saved;

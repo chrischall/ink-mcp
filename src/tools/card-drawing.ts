@@ -1,11 +1,14 @@
 // Asking Ink to draw: a card's design, its message, and each side as a picture.
+import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
 import {
   buildFileData,
+  checkTemplates,
   frontTextProbes,
   isCutOff,
   placeFrontText,
   readDesign,
+  renderedHeight,
   textRenderBody,
   type ColorPick,
   type Design,
@@ -16,36 +19,66 @@ import {
 import { refuse } from './_shared.js';
 
 export function cardDrawing(client: InkClient) {
-  const renderText = (body: Record<string, unknown>) => client.post<TextRender>('/design.ink_make_text2', body);
+  const cache = cardCache(client);
+
+  const renderText = (body: Record<string, unknown>): Promise<TextRender> =>
+    cache.texts.read(body, async () => {
+      const render = await client.post<TextRender>('/design.ink_make_text2', body);
+      renderedHeight(render); // a reply with no picture in it must not be kept
+      return render;
+    });
 
   async function loadDesign(categoryId: string, productId: string, format: Format, pick: ColorPick): Promise<Design> {
-    const reply = await client.post<TemplatesReply>('/design.uucd_templates', {
-      id: productId,
-      subproduct_id: productId,
-      category_id: categoryId,
-    });
+    const reply = await cache.designs.read([categoryId, productId], async () =>
+      checkTemplates(
+        await client.post<TemplatesReply>('/design.uucd_templates', {
+          id: productId,
+          subproduct_id: productId,
+          category_id: categoryId,
+        }),
+      ),
+    );
     return readDesign(reply, format, pick);
   }
 
+  const drawMessage = (design: Design, message: string): Promise<TextRender> => renderText(textRenderBody(design, message));
+
   async function renderMessage(design: Design, message: string): Promise<{ render: TextRender; fits: boolean }> {
-    const render = await renderText(textRenderBody(design, message));
+    const render = await drawMessage(design, message);
     return { render, fits: !(await isCutOff(design, message, render, renderText)) };
   }
 
-  /** A picture of one side, drawn by Ink from the exact data the cart would get. Throws if Ink cannot. */
-  async function drawSide(cardId: string, design: Design, fileData: string, caption: string) {
-    const reply = await client.post<{ preview_url?: unknown }>('/design.uucd_preview', {
-      id: cardId,
-      subproduct_id: cardId,
-      design_id: design.designId,
-      file_data: fileData,
-      side: caption,
-    });
-    if (typeof reply?.preview_url !== 'string') {
-      throw refuse(`Ink could not draw the "${caption}" side of this card`, 'Try again, or pick another card.');
+  const sideBody = (cardId: string, design: Design, fileData: string, caption: string) => ({
+    id: cardId,
+    subproduct_id: cardId,
+    design_id: design.designId,
+    file_data: fileData,
+    side: caption,
+  });
+
+  async function draw(body: ReturnType<typeof sideBody>) {
+    let url: unknown;
+    try {
+      url = (await client.post<{ preview_url?: unknown }>('/design.uucd_preview', body))?.preview_url;
+    } finally {
+      // The design or the rendered text may be too old for Ink, so the next try must read them again.
+      if (typeof url !== 'string') {
+        cache.designs.clear();
+        cache.texts.clear();
+      }
     }
-    return { type: 'image' as const, data: (await client.downloadImage(reply.preview_url)).toString('base64'), mimeType: 'image/png' };
+    if (typeof url !== 'string') {
+      throw refuse(`Ink could not draw the "${body.side}" side of this card`, 'Try again, or pick another card.');
+    }
+    return { type: 'image' as const, data: (await client.downloadImage(url)).toString('base64'), mimeType: 'image/png' };
   }
+
+  /**
+   * A picture of one side, drawn by Ink from the exact data the cart would get. Throws if Ink cannot.
+   * Never cached: the cart takes anything, so this is the only proof that Ink can draw the card.
+   */
+  const drawSide = (cardId: string, design: Design, fileData: string, caption: string) =>
+    draw(sideBody(cardId, design, fileData, caption));
 
   /** Fill the front text fields, and refuse any text that Ink would cut off. */
   async function fillFront(cardId: string, design: Design, texts: string[]): Promise<Design> {
@@ -58,11 +91,12 @@ export function cardDrawing(client: InkClient) {
       );
     }
     const filled = placeFrontText(design, texts);
-    const cutOff = async (fields: number[]): Promise<boolean> => {
-      const [shown, whole] = await Promise.all(
-        frontTextProbes(filled, fields).map((d) => drawSide(cardId, d, buildFileData(d, [], undefined), 'Front')),
-      );
-      return shown!.data !== whole!.data;
+    const cutOff = (fields: number[]): Promise<boolean> => {
+      const probes = frontTextProbes(filled, fields).map((d) => sideBody(cardId, d, buildFileData(d, [], undefined), 'Front'));
+      return cache.frontChecks.read(probes, async () => {
+        const [shown, whole] = await Promise.all(probes.map(draw));
+        return shown!.data !== whole!.data;
+      });
     };
     const used = [...texts.keys()].filter((i) => texts[i] !== '');
     if (used.length > 0 && (await cutOff(used))) {
@@ -79,5 +113,5 @@ export function cardDrawing(client: InkClient) {
     return pictures;
   }
 
-  return { loadDesign, renderMessage, fillFront, drawSide, drawAllSides };
+  return { loadDesign, drawMessage, renderMessage, fillFront, drawSide, drawAllSides };
 }

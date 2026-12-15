@@ -112,11 +112,18 @@ function cannotBuild(why: string): McpToolError {
 const photosOf = (side: Side): Layer[] => side.photo_objects?.photo_object ?? [];
 const textsOf = (side: Side): Layer[] => side.text_objects?.text_object ?? [];
 
-/** The sides, message box and photo slots of a card in one format. */
+/** Returns the reply if it has a design in it, and throws if not. */
+export function checkTemplates(reply: TemplatesReply): TemplatesReply {
+  if (!reply?.ucd_config || !Array.isArray(reply.ucd_data?.workspace_set?.workspace?.template)) {
+    throw cannotBuild('Ink sent no design for it');
+  }
+  return reply;
+}
+
+/** The sides, message box and photo slots of a card in one format. The reply is left as it was: it is used again. */
 export function readDesign(reply: TemplatesReply, format: Format, pick: ColorPick = {}): Design {
-  const config = reply?.ucd_config;
-  const all = reply?.ucd_data?.workspace_set?.workspace?.template;
-  if (!config || !Array.isArray(all)) throw cannotBuild('Ink sent no design for it');
+  const { ucd_config: config, ucd_data } = checkTemplates(reply);
+  const all = ucd_data.workspace_set.workspace.template;
   const want = SUPPORT[format];
   const support = config.support_template_types.find(
     (s) => s.template_type === want.type && Number(s.folded) === want.folded,
@@ -283,7 +290,8 @@ export function textRenderBody(design: Design, message: string, only?: TextSize)
   };
 }
 
-function renderedHeight(render: TextRender): number {
+/** How tall Ink drew the text, at three times its size. Throws if it drew nothing. */
+export function renderedHeight(render: TextRender): number {
   const bytes = Buffer.from(String(render?.image ?? '').split(',').pop()!, 'base64');
   if (bytes.length < 24 || bytes.toString('latin1', 1, 4) !== 'PNG') {
     throw new McpToolError('ink-mcp: Ink did not render the message.', { hint: 'Try again, or change the message.' });

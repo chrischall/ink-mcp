@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { CONFIRM_FLOW_SENTENCE, CONFIRM_INJECTION_RULE, confirmTokenParam, confirmWrite } from '@chrischall/mcp-utils';
 import { z } from 'zod';
+import { cardCache } from '../card-cache.js';
 import type { InkClient } from '../client.js';
 import { uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { describeFile, photoFields, readPhoto } from '../photos.js';
@@ -30,12 +31,16 @@ async function findSignature(client: InkClient, id: string): Promise<SavedSignat
 /** A saved signature, ready to place on a card. */
 export async function savedSignature(client: InkClient, id: string): Promise<PlacedPhoto> {
   const found = await findSignature(client, id);
-  return { id: String(found.photo_id), ...uprightImageSize(await client.downloadImage(String(found.photo_url))) };
+  const photoId = String(found.photo_id);
+  const size = await cardCache(client).photoSizes.read(photoId, async () =>
+    uprightImageSize(await client.downloadImage(String(found.photo_url))),
+  );
+  return { id: photoId, ...size };
 }
 
-const picture = async (client: InkClient, signature: SavedSignature) => ({
+const picture = (bytes: Uint8Array) => ({
   type: 'image' as const,
-  data: (await client.downloadImage(String(signature.photo_url))).toString('base64'),
+  data: Buffer.from(bytes).toString('base64'),
   mimeType: 'image/png',
 });
 
@@ -56,7 +61,7 @@ export function registerSignatureTools(server: McpServer, client: InkClient): vo
         signatures: saved.map((s) => ({ signature_id: s.signature_id })),
         ...(saved.length === 0 ? { note: 'None saved. ink_save_signature saves one to use again.' } : {}),
       });
-      return { ...result, content: [...result.content, ...(await Promise.all(saved.map((s) => picture(client, s))))] };
+      return { ...result, content: [...result.content, ...(await Promise.all(saved.map(async (s) => picture(await client.downloadImage(String(s.photo_url))))))] };
     },
   );
 
@@ -86,9 +91,10 @@ export function registerSignatureTools(server: McpServer, client: InkClient): vo
       const made = await client.post<{ signature?: SavedSignature }>('/api/v1/signature/create', { photo_id });
       const saved = withId(await readSignatures(client), String(made?.signature?.signature_id));
       if (!saved) throw refuse('Ink accepted the signature, but it is not in the saved ones', 'Check ink_list_signatures before trying again.');
+      const shown = picture(file.bytes); // before release(), which lets go of the file
       await file.release();
       const result = jsonResponse({ saved: true, signature_id: saved.signature_id });
-      return { ...result, content: [...result.content, await picture(client, saved)] };
+      return { ...result, content: [...result.content, shown] };
     },
   );
 
