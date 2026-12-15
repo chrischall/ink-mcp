@@ -248,6 +248,30 @@
     {
       "name": "ink_upsert_contact",
       "description": "Create or update a saved Ink Cards contact (confirm-gated; prepares the address book only, never checkout or payment)"
+    },
+    {
+      "name": "ink_list_message_ideas",
+      "description": "Ink's suggested card messages by category and theme (read-only)"
+    },
+    {
+      "name": "ink_delete_contact",
+      "description": "Delete a saved Ink Cards contact (confirm-gated; cannot be undone)"
+    },
+    {
+      "name": "ink_upsert_occasion",
+      "description": "Add an occasion such as a birthday to a contact, or move a saved one to another date (confirm-gated)"
+    },
+    {
+      "name": "ink_delete_occasion",
+      "description": "Remove a saved occasion from a contact (confirm-gated)"
+    },
+    {
+      "name": "ink_add_contact_to_group",
+      "description": "Add a contact to a group such as Family or Friends (confirm-gated)"
+    },
+    {
+      "name": "ink_remove_contact_from_group",
+      "description": "Take a contact out of a group (confirm-gated)"
     }
   ]
 }

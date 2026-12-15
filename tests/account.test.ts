@@ -418,3 +418,56 @@ describe('ink_upsert_contact (confirm-gated write)', () => {
     await h.close();
   });
 });
+
+describe('what the contact and occasion writes need from the reads', () => {
+  const book = {
+    count: 1,
+    relationships: [{ id: 2, title: 'Father' }, { id: 3, title: 'Mother' }],
+    recipients: [
+      { id: '42', name: 'Ada', relationship_id: '3', events: [{ id: '700', name: 'Birthday', month: 3, day: 14 }] },
+      { id: '43', name: 'Bob', relationship_id: '99' },
+    ],
+  };
+  const read = async (tool: string, args = {}) => {
+    const h = await createTestHarness((s) => registerAccountTools(s, clientFor({ '/addressbook/read': book })));
+    const out = parseToolResult(await h.callTool(tool, args)) as any;
+    await h.close();
+    return out;
+  };
+
+  it('shows relationship names and occasion ids', async () => {
+    const list = await read('ink_list_address_book');
+    expect(list.relationships).toEqual([{ id: 2, title: 'Father' }, { id: 3, title: 'Mother' }]);
+    expect(list.contacts[0]).toMatchObject({ relationship: 'Mother', occasions: [{ occasion_id: '700' }] });
+    expect(list.contacts[1]).not.toHaveProperty('relationship');
+    expect(await read('ink_get_contact', { contact_id: '42' })).toMatchObject({ relationship: 'Mother' });
+    expect((await read('ink_list_occasions')).occasions[0]).toMatchObject({ contact_id: '42', occasion_id: '700' });
+  });
+});
+
+describe('canceled orders and paging', () => {
+  const orderClient = () => {
+    const post = vi.fn(async (_path: string, _body?: object) => ({ orders: [{ order_id: '1', canceled: true }], order_count: 1 }));
+    return { post, client: { get: vi.fn(), post } as unknown as InkClient };
+  };
+
+  it('ink_list_orders asks for canceled orders and a page only when told to', async () => {
+    const { post, client } = orderClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client));
+    await h.callTool('ink_list_orders');
+    await h.callTool('ink_list_orders', { include_canceled: true, page: 2 });
+    expect(post.mock.calls).toEqual([
+      ['/order/list', {}],
+      ['/order/list', { include_canceled: 1, page: 2 }],
+    ]);
+    await h.close();
+  });
+
+  it('ink_get_order finds a canceled order', async () => {
+    const { post, client } = orderClient();
+    const h = await createTestHarness((s) => registerAccountTools(s, client));
+    expect(parseToolResult(await h.callTool('ink_get_order', { order_id: '1' }))).toMatchObject({ canceled: true });
+    expect(post).toHaveBeenCalledWith('/order/list', { include_canceled: 1 });
+    await h.close();
+  });
+});

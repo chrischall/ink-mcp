@@ -12,8 +12,9 @@ import { annotateEventDate } from '../holidays.js';
 import { redactSensitiveDeep } from '../sanitize.js';
 import { familyMeta, jsonResponse, today, viewArg, viewResponse } from './_shared.js';
 
-// The read-only account surface. Every endpoint here was confirmed live against
-// the owner's own account (docs/ENDPOINTS + a 2026-12-14 capture pass). Each is
+// The account reads, plus ink_upsert_contact at the end (the other contact
+// writes are in contacts.ts). Every endpoint here was confirmed live against
+// the owner's own account (docs/ENDPOINTS + a 2026-12-14 capture pass). Each read is
 // a pure read: readOnlyHint, openWorldHint. Single-item tools (get_contact,
 // get_order, get_card) filter a list endpoint's response — they do not call an
 // unverified per-item path.
@@ -31,6 +32,7 @@ function groupNames(r: { groups?: Array<{ name?: unknown }> }): unknown[] {
 }
 
 interface Occasion {
+  id?: unknown;
   name?: unknown;
   month?: unknown;
   day?: unknown;
@@ -42,7 +44,7 @@ function occasions(r: { events?: Occasion[] }, todayStr: string): unknown[] {
     const name = typeof e.name === 'string' ? e.name : '';
     const month = typeof e.month === 'number' ? e.month : 0;
     const day = typeof e.day === 'number' ? e.day : 0;
-    return { name, month, day, ...annotateEventDate(name, month, day, todayStr), is_sent: Boolean(e.is_sent) };
+    return { occasion_id: e.id, name, month, day, ...annotateEventDate(name, month, day, todayStr), is_sent: Boolean(e.is_sent) };
   });
 }
 
@@ -55,11 +57,17 @@ interface Recipient {
   country?: unknown;
   is_international?: unknown;
   verification_status?: unknown;
+  relationship_id?: unknown;
   groups?: Array<{ name?: unknown }>;
   events?: Occasion[];
 }
 
-function contactCompact(r: Recipient, todayStr: string): Record<string, unknown> {
+interface Relationship {
+  id?: unknown;
+  title?: unknown;
+}
+
+function contactCompact(r: Recipient, todayStr: string, relationships: Relationship[] = []): Record<string, unknown> {
   return {
     id: r.id,
     salutation: r.salutation,
@@ -69,6 +77,7 @@ function contactCompact(r: Recipient, todayStr: string): Record<string, unknown>
     country: r.country,
     is_international: r.is_international,
     verification_status: r.verification_status,
+    relationship: relationships.find((x) => String(x.id) === String(r.relationship_id))?.title,
     groups: groupNames(r),
     occasions: occasions(r, todayStr),
   };
@@ -182,15 +191,19 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['contacts', 'recipients', 'address book'] }),
     },
     async ({ view }) => {
-      const ab = (await client.post<{ count?: unknown; return_address?: Record<string, unknown>; recipients?: Recipient[] }>(
-        '/addressbook/read',
-      )) ?? {};
+      const ab = (await client.post<{
+        count?: unknown;
+        return_address?: Record<string, unknown>;
+        relationships?: Relationship[];
+        recipients?: Recipient[];
+      }>('/addressbook/read')) ?? {};
       if (view === 'full') return jsonResponse(ab);
       const todayStr = today();
       return viewResponse('compact', {
         count: ab.count,
         return_address: addressSummary(ab.return_address),
-        contacts: (ab.recipients ?? []).map((r) => contactCompact(r, todayStr)),
+        relationships: ab.relationships?.map(({ id, title }) => ({ id, title })),
+        contacts: (ab.recipients ?? []).map((r) => contactCompact(r, todayStr, ab.relationships)),
       });
     },
   );
@@ -209,10 +222,10 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['contact', 'recipient'] }),
     },
     async ({ contact_id, view }) => {
-      const ab = (await client.post<{ recipients?: Recipient[] }>('/addressbook/read')) ?? {};
+      const ab = (await client.post<{ relationships?: Relationship[]; recipients?: Recipient[] }>('/addressbook/read')) ?? {};
       const r = (ab.recipients ?? []).find((x) => String(x.id) === contact_id);
       if (!r) throw notFound(`no contact with id ${contact_id}`, 'List contacts with ink_list_address_book to find the id.');
-      return view === 'full' ? jsonResponse(r) : viewResponse('compact', contactCompact(r, today()));
+      return view === 'full' ? jsonResponse(r) : viewResponse('compact', contactCompact(r, today(), ab.relationships));
     },
   );
 
@@ -239,6 +252,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
           return {
             contact_id: r.id,
             contact: r.salutation ?? r.name,
+            occasion_id: e.id,
             occasion: name,
             ...annotateEventDate(name, month, day, todayStr),
           };
@@ -255,13 +269,20 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       description:
         'Your Ink Cards orders: status, item, quantity, recipient, estimated ship/arrival dates, and ' +
         'can_cancel (Ink\'s own cancellation-window flag — orders can be cancelled only for about 10 ' +
-        'minutes after ordering). Read-only.',
-      inputSchema: z.object({ view: viewArg() }),
+        'minutes after ordering). Canceled orders are left out unless you ask for them. Read-only.',
+      inputSchema: z.object({
+        include_canceled: z.boolean().optional().describe('Also list canceled orders.'),
+        page: z.number().int().min(1).optional().describe('Page number when page_count is above 1.'),
+        view: viewArg(),
+      }),
       annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['orders', 'purchases', 'shipments'] }),
     },
-    async ({ view }) => {
-      const data = (await client.post<{ orders?: Order[] } & Record<string, unknown>>('/order/list')) ?? {};
+    async ({ include_canceled, page, view }) => {
+      const data = (await client.post<{ orders?: Order[] } & Record<string, unknown>>('/order/list', {
+        ...(include_canceled ? { include_canceled: 1 } : {}),
+        ...(page ? { page } : {}),
+      })) ?? {};
       if (view === 'full') return jsonResponse(data);
       return viewResponse('compact', {
         order_count: data.order_count,
@@ -287,7 +308,7 @@ export function registerAccountTools(server: McpServer, client: InkClient): void
       _meta: familyMeta('lookup', { aliases: ['order', 'tracking'] }),
     },
     async ({ order_id, view }) => {
-      const data = (await client.post<{ orders?: Order[] }>('/order/list')) ?? {};
+      const data = (await client.post<{ orders?: Order[] }>('/order/list', { include_canceled: 1 })) ?? {};
       const o = (data.orders ?? []).find((x) => String(x.order_id) === order_id);
       if (!o) throw notFound(`no order with id ${order_id}`, 'List orders with ink_list_orders to find the id.');
       return view === 'full' ? jsonResponse(o) : viewResponse('compact', orderCompact(o));
@@ -378,11 +399,10 @@ const CONTACT_FIELDS = ['name', 'street1', 'street2', 'city', 'state', 'postalco
 const REQUIRED_TO_CREATE = ['name', 'street1', 'city', 'postalcode'] as const;
 
 // Build the request body. An update starts from the `saved` record because the
-// app always sends the whole contact: Ink may replace rather than patch, so
-// sending only the changed fields could blank the rest of the address.
-// `forced` and `ra_name_hidden` carry the values the app sent. `you` was only
-// captured as "an integer"; 0 for an ordinary contact is inferred from the
-// `you: false` that /addressbook/read returns.
+// app always sends the whole contact, and Ink refuses a partial one ("Address 1
+// is required.", live 2026-12-15).
+// `forced` and `ra_name_hidden` carry the values the app sent. `you: 0` for an
+// ordinary contact was accepted live (2026-12-15).
 function contactBody(args: Record<string, unknown>, saved: Record<string, unknown> = {}): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (args.contact_id) body.id = args.contact_id;
@@ -397,10 +417,10 @@ function contactBody(args: Record<string, unknown>, saved: Record<string, unknow
 }
 
 /**
- * `ink_upsert_contact` — the one confirm-gated write. It creates a saved
+ * `ink_upsert_contact` — confirm-gated. It creates a saved
  * contact (`/addressbook/create`) or updates one by id (`/addressbook/update`).
- * The endpoints and field names were captured from the Ink Cards app's own
- * requests (build 8214), but no write has been made through this server yet.
+ * The endpoints and field names are the Ink Cards app's own (build 8214), and
+ * both were accepted by the live API on 2026-12-15.
  * An update reads the saved contact first. Nothing is written until the user
  * confirms (warapp-style preview -> confirmToken -> confirm).
  * Prepare-only: it never touches checkout, payment or the order.
@@ -431,7 +451,7 @@ function registerContactWrite(server: McpServer, client: InkClient): void {
           .number()
           .int()
           .optional()
-          .describe('Optional relationship id (from an existing contact in ink_list_address_book).'),
+          .describe('Optional relationship id, from `relationships` in ink_list_address_book.'),
         confirmToken: confirmTokenParam,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
