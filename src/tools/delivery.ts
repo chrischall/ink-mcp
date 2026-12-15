@@ -96,7 +96,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
       const quote = await client.post<Quote>('/billing/cart/info', {
         subproduct_id: String(item.subproduct_id),
         template: item.template_name,
-        style_id: '0',
+        style_id: String(item.subproduct_option_id ?? 0),
         quantity: '1',
         addressbook_ids: JSON.stringify(contact_ids.map(Number)),
         include_return_address: '0',

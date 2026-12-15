@@ -67,7 +67,7 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - **Ink cuts off a long message without saying so.** It shrinks the text through `auto_size_setting`, then drops what is left at the smallest size. `isCutOff` compares with a render that has no height limit.
 - **`POST /photo` returns the stored size but Ink prints by EXIF orientation**, so `uprightImageSize` reads the file itself.
 - **`POST /cart` sends `clear_cart: true`**, as the app does, so it replaces the cart. The cart belongs to the account, not the device. `clear_cart: false` replaced it too, so the cart holds one card.
-- **`GET /cart` does not return `file_data`.** `ink_get_cart` rebuilds it from the message, the template and each photo's `placement` (`front_<n>`, `i_i_0`). Read a photo's size from the original (`.0.0.0.jpg` or `.png`): the `.1680.0.0` copy that the reply links to has lost its EXIF orientation. A card from the app may have crops, colors or a signature that the reply leaves out.
+- **`GET /cart` does not return `file_data`.** `ink_get_cart` rebuilds it from the message, the template and each photo's `placement` (`front_<n>`, `i_i_0`). Read a photo's size from the original (`.0.0.0.jpg` or `.png`): the `.1680.0.0` copy that the reply links to has lost its EXIF orientation. A card from the app may have crops that the reply leaves out.
 - **`DELETE /cart` takes `item_id` in the signed query**; an unknown one is a 400.
 - **`POST /photo` calls some valid JPEGs "corrupted"**: smooth generated gradients, at any size or encoding, while noisy images pass. Use a detailed image for tests.
 - **The app never shows the server cart**: no cart screen, and no cart request at launch with a card waiting. Its drafts are only on the device.
@@ -81,7 +81,12 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - **Ink prints one line per front field and silently drops the rest.** `frontTextProbes` draws the text twice, the second time with a larger `max_w`: the pictures are identical only if nothing was dropped. Change only `max_w`; changing `w` or the alignment moves the text slightly, so the pictures always differ. A line break defeats the check, so `front_text` refuses one.
 - `front_messages` comes back from `GET /cart` as `frontmessage_<n>`, without the empty fields.
 
-Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: whether the app sends more than `txt` for front text; signatures and color choices; whether a card that previews well also prints well, because nothing was ever ordered.
+- **`raster_objects` has one entry per color**, in the same order on every side, and the front's `text_color` goes to its text fields (live 2026-12-15). Over half of 301 cards have 2 to 5. Names can be blank, repeated, or a wording ("Merry Christmas").
+- **`style_id` carries the color**: the entry's `subproduct_option_id`, or `0` for the default. `GET /cart` returns it as `subproduct_option_id`, but Ink accepts any value there. The color that prints comes from `file_data`.
+- **A signature is a photo in the message side's `is_signature` asset**: `file` is the photo id, and `signed_url` must go, or Ink draws the "Tap to sign" prompt. Ink scales it to the box's width and cuts off the rest, so `placeSignature` makes the box fit the picture. `signature_photo_id` is what makes `GET /cart` return it, as `sign`.
+- Saved signatures are at `/api/v1/signature/list`. The test account had none, so the shape of an entry is unknown and nothing uses it.
+
+Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: whether the app sends more than `txt` for front text; how the app itself sends a color or signature; whether a card that previews well also prints well, because nothing was ever ordered.
 
 ## Releases
 

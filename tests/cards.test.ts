@@ -17,6 +17,7 @@ beforeEach(() => {
   process.env.INK_UPLOAD_DIR = dir;
   writeFileSync(join(dir, 'a.jpg'), jpeg(1600, 900));
   writeFileSync(join(dir, 'b.jpg'), jpeg(1600, 900, 6));
+  writeFileSync(join(dir, 'sign.png'), Buffer.from(png(1000, 100).split(',')[1]!, 'base64'));
   writeFileSync(join(dir, 'notes.txt'), 'hello');
 });
 afterEach(() => {
@@ -32,6 +33,7 @@ interface Fake {
   brokenPreview?: boolean;
   emptyPreview?: boolean;
   sticky?: boolean;
+  unsignable?: boolean;
 }
 
 /** A stand-in for Ink that records every call in order. */
@@ -46,7 +48,7 @@ function fakeInk(o: Fake = {}) {
     async post(path: string, body: Record<string, any>) {
       calls.push({ path, body });
       if (path === '/product/list') return { products: [{ id: 12857, name: 'Breakdance Gpa' }] };
-      if (path === '/design.uucd_templates') return templatesReply({ bareFront: o.bare });
+      if (path === '/design.uucd_templates') return templatesReply({ bareFront: o.bare, unsignable: o.unsignable });
       if (path === '/design.ink_make_text2') {
         const unlimited = JSON.parse(body.makeTextV2)[7].max_height === 9000;
         return { image: png(800, unlimited ? 900 : 300), size: o.tooLong ? 7.842 : 22.5, leading: 5.22, request_id: 'r' };
@@ -102,7 +104,7 @@ describe('ink_preview_message', () => {
     const { h, sent, calls } = await open();
     const r = await h.callTool('ink_preview_message', CARD);
     expect(parseToolResult(r as never)).toEqual({
-      card: 'Breakdance Gpa', format: 'flat', photo_slots: ['square, top left', 'tall, bottom right'], fits: true, font_size: 22.5,
+      card: 'Breakdance Gpa', format: 'flat', color: 'Gray', colors: ['Gray', 'Gold'], photo_slots: ['square, top left', 'tall, bottom right'], fits: true, font_size: 22.5,
       front_text_fields: FIELDS, front_text: ['', '', 'printed'], front_text_note: expect.stringContaining('print blank'),
     });
     expect(shown(r)).toEqual(['https://preview.test/Premium Back']);
@@ -207,6 +209,66 @@ describe('front text', () => {
   });
 });
 
+describe('color and signature', () => {
+  const side = (body: any, i: number) => JSON.parse(body.file_data).ucd_data.workspace_set.workspace.template[i];
+  const photos = [{ path: 'a.jpg' }, { path: 'b.jpg' }];
+
+  it('shows the front in the chosen color', async () => {
+    const { h, sent } = await open();
+    const r = await h.callTool('ink_preview_message', { ...CARD, color: 'Gold' });
+    expect(parseToolResult(r as never)).toMatchObject({ color: 'Gold', colors: ['Gray', 'Gold'] });
+    expect(shown(r)).toEqual(['https://preview.test/Front', 'https://preview.test/Premium Back']);
+    expect(side(sent('/design.uucd_preview')[0]!.body, 0).raster_objects.raster_object[0].name).toBe('Gold');
+    await h.close();
+  });
+
+  it('uploads the signature and puts both in the cart', async () => {
+    const { h, sent, calls } = await open();
+    const args = { ...CARD, color: 'Gold', photos, signature: { path: 'sign.png' } };
+    const preview = JSON.stringify(await confirmPreview(h, 'ink_prepare_card', args));
+    expect(preview).toContain('uploading 2 photos and a signature to Ink');
+    expect(preview).toContain('sign.png');
+    expect(preview).toContain('Gold');
+    const r = await callConfirmed(h, 'ink_prepare_card', args);
+    expect(parseToolResult(r as never)).toMatchObject({ in_cart: true, color: 'Gold' });
+    expect(calls.filter((c) => c.path.startsWith('upload')).map((c) => c.path)).toEqual(['upload a.jpg', 'upload b.jpg', 'upload sign.png']);
+    const body = sent('/cart')[0]!.body!;
+    expect(body).toMatchObject({ style_id: '3868', signature_photo_id: 'id-sign.png', inner_images_photo_ids: [null] });
+    expect(side(body, 1).asset_objects.asset_object[1]).toMatchObject({ file: 'id-sign.png', w: 235, h: 23.5 });
+    await h.close();
+  });
+
+  it('can upload a signature alone', async () => {
+    const { h } = await open({ bare: true });
+    const preview = await confirmPreview(h, 'ink_prepare_card', { ...CARD, signature: { path: 'sign.png' } });
+    expect(JSON.stringify(preview)).toContain('uploading a signature to Ink');
+    await h.close();
+  });
+
+  it.each([
+    ['a signature that is not a PNG', {}, /png/i],
+    ['a signature on a card with no place for one', { unsignable: true }, /no place for a signature/],
+  ])('refuses %s', async (_n, fake, re) => {
+    const { h, calls } = await open(fake);
+    const r = await h.callTool('ink_prepare_card', { ...CARD, photos, signature: { path: 'a.jpg' } });
+    expect(textOf(r as never)).toMatch(re);
+    expect(calls.some((c) => c.path.startsWith('upload'))).toBe(false);
+    await h.close();
+  });
+
+  it('are both drawn again from the cart', async () => {
+    const sign = { placement: 'sign', type: 'image', photo_id: 40, photo_url: 'https://photos.test/s.1680.0.0.png' };
+    const card = { ...IN_CART, template_name: 'ink_premium_portrait', subproduct_option_id: 3868, media_areas: [IN_CART.media_areas[0], sign] };
+    const { h, sent } = await open({ cart: [card] });
+    const r = await h.callTool('ink_get_cart', {});
+    expect((parseToolResult(r as never) as any).cards[0]).toMatchObject({ signed: true, photos: 0 });
+    const body = sent('/design.uucd_preview')[0]!.body;
+    expect(side(body, 0).raster_objects.raster_object[0].name).toBe('Gold');
+    expect(side(body, 1).asset_objects.asset_object[1].file).toBe('40');
+    await h.close();
+  });
+});
+
 describe('ink_prepare_card', () => {
   const photos = [{ path: 'a.jpg' }, { path: 'b.jpg' }];
 
@@ -305,7 +367,7 @@ const IN_CART = {
 };
 
 describe('ink_get_cart', () => {
-  const details = { item_id: 'i1', card: 'Breakdance Gpa', format: 'folded', message: 'Hi\nAda', photos: 3, quantity: 1, price_usd: 4.5 };
+  const details = { item_id: 'i1', card: 'Breakdance Gpa', format: 'folded', message: 'Hi\nAda', photos: 3, signed: false, quantity: 1, price_usd: 4.5 };
 
   it('redraws the card from what is in the cart, each photo in its own slot', async () => {
     const { h, sent, calls } = await open({ cart: [IN_CART] });

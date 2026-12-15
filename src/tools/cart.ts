@@ -8,7 +8,7 @@ import {
 } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import { buildFileData, formatOf, placeFrontText, placeMessage, uprightImageSize, type PlacedPhoto } from '../card-design.js';
+import { buildFileData, formatOf, placeFrontText, placeMessage, placeSignature, uprightImageSize, type PlacedPhoto } from '../card-design.js';
 import { cardDrawing } from './card-drawing.js';
 import { familyMeta, jsonResponse, refuse, usd } from './_shared.js';
 
@@ -22,6 +22,8 @@ interface CartItem {
   quantity?: unknown;
   subproduct_id?: unknown;
   subproduct_category_id?: unknown;
+  /** The color's style id; 0 is the default. */
+  subproduct_option_id?: unknown;
   media_areas?: Array<{ placement?: unknown; message?: unknown; photo_id?: unknown; photo_url?: unknown }>;
 }
 
@@ -45,7 +47,8 @@ const describeCartItem = (item: CartItem) => ({
   format: formatOf(item.template_name) ?? item.template_name,
   message: messageOf(item),
   ...(frontTextOf(item).size > 0 ? { front_text: [...frontTextOf(item).values()] } : {}),
-  photos: (item.media_areas ?? []).filter((a) => a.photo_id).length,
+  photos: (item.media_areas ?? []).filter((a) => a.photo_id && a.placement !== 'sign').length,
+  signed: (item.media_areas ?? []).some((a) => a.photo_id && a.placement === 'sign'),
   quantity: item.quantity,
   price_usd: usd(item.price),
 });
@@ -59,14 +62,16 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
 
   /**
    * Draw a card that is already in the cart. The cart does not return the
-   * design it was sent, but it does return the card, the format, the texts
-   * and which photo is in which slot, and that is all this server puts in one.
+   * design it was sent, but it does return the card, the format, the color,
+   * the texts and which picture goes where, and that is all this server puts in one.
    */
   async function drawCartItem(item: CartItem) {
     const format = formatOf(item.template_name);
     if (!format) throw refuse('cannot draw this kind of item', 'Only flat, folded and classic cards can be drawn.');
     const cardId = String(item.subproduct_id);
-    const empty = await loadDesign(String(item.subproduct_category_id), cardId, format);
+    const empty = await loadDesign(String(item.subproduct_category_id), cardId, format, {
+      styleId: String(item.subproduct_option_id),
+    });
     const texts = frontTextOf(item);
     const design = placeFrontText(empty, empty.frontText.map((_, i) => texts.get(i) ?? ''));
     const message = messageOf(item);
@@ -82,7 +87,8 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
     };
     const front = [];
     for (const i of design.photoSlots.keys()) front.push(await photoAt(`front_${i}`)); // one at a time: originals are large
-    const placed = placeMessage(design, message, render);
+    const signature = await photoAt('sign');
+    const placed = placeMessage(signature ? placeSignature(design, signature) : design, message, render);
     return drawAllSides(cardId, placed, buildFileData(placed, front, await photoAt('i_i_0')));
   }
 
@@ -122,7 +128,7 @@ export function registerCartTools(server: McpServer, client: InkClient): void {
           ? {
               pictures:
                 'Drawn by Ink from what the cart holds, one per side. A card made in the Ink app may ' +
-                'differ: its own photo crops, color and signature are not in the cart reply.',
+                'differ: the cart reply leaves out its photo crops.',
             }
           : {}),
         note: NOT_ORDERED,

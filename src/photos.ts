@@ -14,11 +14,11 @@ export interface PhotoRef {
 }
 
 /** Read and vet one photo. Reading never deletes an upload; call `release()` once it is used. */
-export function readPhoto(ref: PhotoRef): Promise<UploadSource> {
+export function readPhoto(ref: PhotoRef, allowedMimeTypes = PHOTO_MIME_TYPES): Promise<UploadSource> {
   const dir = getUploadDir();
   return resolveUploadSource(ref, {
     maxBytes: MAX_PHOTO_BYTES,
-    allowedMimeTypes: PHOTO_MIME_TYPES,
+    allowedMimeTypes,
     path: {
       mimeByExt: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' },
       allowedRoots: [dir],

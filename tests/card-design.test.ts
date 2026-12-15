@@ -5,6 +5,7 @@ import {
   isCutOff,
   placeFrontText,
   placeMessage,
+  placeSignature,
   placePhoto,
   readDesign,
   textRenderBody,
@@ -30,10 +31,59 @@ describe('readDesign', () => {
 
   it('keeps only the default colour, empties the signature, and lists the front text fields', () => {
     const d = readDesign(templatesReply(), 'flat');
-    expect(d.sides[0]!.raster_objects!.raster_object).toEqual([{ id: '0', name: 'Gray', is_default: 1 }]);
-    expect(d.sides[1]!.asset_objects!.asset_object).toEqual([]);
+    expect(d.sides[0]!.raster_objects!.raster_object).toMatchObject([{ id: '0', name: 'Gray', is_default: 1 }]);
+    expect(d.sides[1]!.asset_objects!.asset_object).toEqual([{ id: '1', file: 'ornament.png' }]); // unsigned
     expect(d.sides.every((s) => s.auto_align === 0)).toBe(true);
     expect(d.frontText).toEqual(['"NAME!", top center, 6% down', '"text", middle center, 48% down', '"printed", bottom center, 90% down']);
+  });
+
+  it('changes the artwork on every side and the front text together', () => {
+    const d = readDesign(templatesReply(), 'flat', { color: ' gold ' });
+    expect(d).toMatchObject({ colors: ['Gray', 'Gold'], color: 'Gold', styleId: '3868' });
+    expect(d.sides.map((s) => s.raster_objects!.raster_object.map((o) => [o.name, o.is_default]))).toEqual([[['Gold', 1]], [['Gold', 1]]]);
+    expect(d.sides[0]!.text_objects!.text_object.every((t) => t.color === 'e8c151')).toBe(true);
+    expect(d.messageSide.text_objects!.text_object[0]!.color).toBe('000000');
+    expect(readDesign(templatesReply(), 'flat', { styleId: '3868' }).color).toBe('Gold'); // as the cart gives it back
+    for (const pick of [{}, { color: 'Gray' }, { styleId: '0' }]) {
+      expect(readDesign(templatesReply(), 'flat', pick)).toMatchObject({ color: 'Gray', styleId: '0' });
+    }
+  });
+
+  it('refuses a color the card does not have, and lists the ones it has', () => {
+    const failure = (reply: ReturnType<typeof templatesReply>) => {
+      try {
+        readDesign(reply, 'flat', { color: 'Puce' });
+      } catch (err) {
+        return `${(err as Error).message} ${(err as { hint?: string }).hint}`;
+      }
+      return undefined;
+    };
+    expect(failure(templatesReply())).toMatch(/no color "Puce".*Gray, Gold/);
+    expect(failure(templatesReply({ bareFront: true }))).toMatch(/no color "Puce".*one color only/);
+  });
+
+  it('numbers colors that Ink left unnamed or named the same', () => {
+    const named = (...names: unknown[]) => {
+      const r = templatesReply();
+      const front = r.ucd_data.workspace_set.workspace.template[0]!.raster_objects!;
+      front.raster_object = names.map((name, i) => ({ id: String(i), name, is_default: i === 0 ? '1' : '0' }));
+      return readDesign(r, 'flat').colors;
+    };
+    expect(named('White', '', undefined)).toEqual(['White', 'color 2', 'color 3']);
+    expect(named('White', 'White', 'Red')).toEqual(['White 1', 'White 2', 'Red']);
+    expect(named('White')).toEqual([]); // nothing to choose
+  });
+
+  it('fits a whole signature in its box, and drops the prompt', () => {
+    const d = readDesign(templatesReply(), 'flat');
+    const signed = (width: number, height: number) =>
+      placeSignature(d, { id: 'sig', width, height }).sides[1]!.asset_objects!.asset_object;
+    const [ornament, wide] = signed(1000, 100);
+    expect(ornament).toEqual({ id: '1', file: 'ornament.png' });
+    expect(wide).toMatchObject({ file: 'sig', x: '99', w: 235, h: 23.5, y: expect.closeTo(514.95) });
+    expect(wide).not.toHaveProperty('signed_url');
+    expect(signed(500, 500)[1]).toMatchObject({ w: expect.closeTo(53.4), h: expect.closeTo(53.4), y: 500 });
+    expect(d.messageSide.asset_objects!.asset_object).toHaveLength(1); // the original is untouched
   });
 
   it('says where each slot is, as slot order does not follow the layout', () => {
