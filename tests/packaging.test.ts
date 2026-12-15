@@ -38,6 +38,9 @@ const REGISTERED = [
   'ink_delete_occasion',
   'ink_add_contact_to_group',
   'ink_remove_contact_from_group',
+  'ink_preview_message',
+  'ink_prepare_card',
+  'ink_upload_slots',
 ];
 
 describe('packaging', () => {

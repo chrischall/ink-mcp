@@ -3,7 +3,7 @@ name: Ink Cards
 slug: ink
 summary: >-
   Browse and personalize Ink Cards (Sincerely / PlanetArt) on your own account.
-  Read and prepare only — it stops before checkout, payment or any order write.
+  Read and prepare only — it can fill the cart, and stops before checkout, payment or any order.
   You onboard with your email + password; the server mints a device session
   (uid + device_id) once and the password is never stored.
 
@@ -121,5 +121,10 @@ env:
 egress:
   allow:
     # The only host the server process fetches: the Ink Cards / freeprintscards
-    # REST API. Every tool talks to this one host.
+    # REST API.
     - api-us.freeprintscards.com
+    # The pictures Ink renders of a card (ink_preview_message, ink_prepare_card).
+    # Read with a signed URL from the API; no credential is sent.
+    - d49tagntq5l38.cloudfront.net
+    # Not listed: mcp-host's own blob store (MCP_BLOB_BASE_URL), which holds a
+    # photo between ink_upload_slots and ink_prepare_card.

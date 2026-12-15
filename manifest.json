@@ -57,7 +57,8 @@
         "INK_SESSION_CACHE": "${user_config.ink_session_cache}",
         "INK_SESSION_FILE": "${user_config.ink_session_file}",
         "INK_REQUEST_TIMEOUT_MS": "${user_config.ink_request_timeout_ms}",
-        "INK_DEBUG_LOG": "${user_config.ink_debug_log}"
+        "INK_DEBUG_LOG": "${user_config.ink_debug_log}",
+        "INK_UPLOAD_DIR": "${user_config.ink_upload_dir}"
       }
     }
   },
@@ -174,6 +175,12 @@
       "description": "Log every request/response to stderr (credentials redacted). Diagnostic only.",
       "required": false,
       "default": false
+    },
+    "ink_upload_dir": {
+      "type": "string",
+      "title": "Photo folder (optional)",
+      "description": "The only folder card photos are read from on a local install (default ~/Downloads/ink-mcp).",
+      "required": false
     }
   },
   "tools": [
@@ -272,6 +279,18 @@
     {
       "name": "ink_remove_contact_from_group",
       "description": "Take a contact out of a group (confirm-gated)"
+    },
+    {
+      "name": "ink_preview_message",
+      "description": "See how a message will look on a card, as Ink renders it, whether it fits, and which photos the card needs (read-only)"
+    },
+    {
+      "name": "ink_prepare_card",
+      "description": "Put a finished card (design, message, photos) in the Ink cart (confirm-gated; never orders or pays)"
+    },
+    {
+      "name": "ink_upload_slots",
+      "description": "Get a signed URL to upload a photo for a card on the hosted connector"
     }
   ]
 }

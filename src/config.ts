@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { McpToolError, readEnvVar, requireEnvVar, parseBoolEnv, readIntEnv } from '@chrischall/mcp-utils';
 import { SignerKeyError } from './signer.js';
 import type { InkCredential } from './protocol.js';
@@ -170,6 +172,16 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 /** Per-request timeout; INK_REQUEST_TIMEOUT_MS overrides, junk → the default. */
 export function getRequestTimeoutMs(): number {
   return readIntEnv('INK_REQUEST_TIMEOUT_MS', { default: DEFAULT_REQUEST_TIMEOUT_MS, min: 1 })!;
+}
+
+/**
+ * The only directory a card photo may be read from: INK_UPLOAD_DIR, else
+ * ~/Downloads/ink-mcp. An upload hands the file to Ink, and text from outside
+ * can reach the model that names the path, so it is kept to a folder the user
+ * put photos in on purpose.
+ */
+export function getUploadDir(): string {
+  return readEnvVar('INK_UPLOAD_DIR') ?? join(homedir(), 'Downloads', 'ink-mcp');
 }
 
 /** Log every request/response to stderr (credentials redacted). Diagnostic only. */

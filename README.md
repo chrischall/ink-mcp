@@ -7,7 +7,7 @@ An **unofficial** [Ink Cards](https://apps.apple.com/app/ink-cards) (Sincerely /
 ## Scope & safety
 
 - **Your own account and device only.**
-- **Read / prepare only — never checkout.** Checkout, payment, shipping and fraud endpoints are not implemented and never will be in this server.
+- **Read / prepare only — never checkout.** It can put a card in your Ink cart and no further. Checkout, payment, shipping and fraud endpoints are not implemented and never will be in this server.
 - **The server never writes your password to disk.** You onboard with your email + password; the server mints a `uid` + `device_id` (the `/hello` + `/user/login` handshake) and keeps only those. Locally they go in `~/.ink-mcp/session.json` (readable only by you), so a restart does not register another device; a stored session Ink rejects is replaced with one new sign-in. A hosted install keeps them as the connector's credential, and a rejected one is fixed by reconnecting.
 - **A refused sign-in is not repeated.** If Ink refuses an email + password, the server does not send that pair again until it restarts, because repeated attempts risk locking the account.
 - Pinned to **Ink Cards build 8214 / v70.19.2**. An app update may change the signing keys, and then requests fail until both are replaced.
@@ -40,6 +40,7 @@ Authenticate one of two ways: set **`INK_EMAIL` + `INK_PASSWORD`** to onboard (t
 | `INK_SESSION_CACHE` | no | `false` stops keeping the minted session on disk (default `true`). |
 | `INK_SESSION_FILE` | no | Where the minted session is kept (default `~/.ink-mcp/session.json`, under `$MCP_DATA_DIR` when set). |
 | `INK_REQUEST_TIMEOUT_MS` | no | Per-request timeout (default 30000). |
+| `INK_UPLOAD_DIR` | no | The only folder card photos are read from on a local install (default `~/Downloads/ink-mcp`). |
 | `INK_DEBUG_LOG` | no | Log requests/responses to stderr (credentials redacted). |
 
 ### Setting the signing keys
@@ -68,6 +69,9 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_get_order` | One order by id (from `ink_list_orders`), with per-item print statuses. |
 | `ink_search_cards` | Find card designs in a category (id, title, price, photo-slot count), or get search suggestions for a text query. |
 | `ink_get_card` | One card design by category_id + product_id. |
+| `ink_preview_message` | See a message on a card as Ink renders it, at the size Ink shrinks it to, and whether it fits. Lists the photo slots to fill. Changes nothing. |
+| `ink_prepare_card` | Put a finished card (design, message, photos) in the Ink cart, replacing what is there. Returns a picture of every side. Confirm-gated. |
+| `ink_upload_slots` | Hosted connector: get a signed URL to upload a photo to, for `ink_prepare_card`. |
 | `ink_upsert_contact` | Create a saved contact (needs name, street, city and postal code), or update one and keep every field you leave out. Confirm-gated (preview → confirm). |
 | `ink_delete_contact` | Delete a saved contact with its occasions and groups. Cannot be undone. Confirm-gated. |
 | `ink_upsert_occasion` | Add an occasion (birthday, anniversary, holiday) to a contact, or move a saved one to another date. Confirm-gated. |
@@ -75,7 +79,21 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_add_contact_to_group` | Add a contact to a group such as Family or Friends. Confirm-gated. |
 | `ink_remove_contact_from_group` | Take a contact out of a group. Confirm-gated. |
 
-All reads offer `view: "compact"` (default) and `view: "full"`. The six confirm-gated tools are the only writes. They change the address book and nothing else: no cart, checkout, payment or order. Checkout/payment/fraud endpoints are intentionally excluded.
+All reads offer `view: "compact"` (default) and `view: "full"`. The seven confirm-gated tools are the only writes: six change the address book, and `ink_prepare_card` fills the cart. Checkout/payment/fraud endpoints are intentionally excluded.
+
+### Making a card
+
+1. Find a design with `ink_search_cards`.
+2. Agree the wording with `ink_preview_message`. `format` is `flat` (message on the back), `folded` (message inside) or `classic` (postcard style).
+3. `ink_prepare_card` uploads the photos, has Ink draw every side, and adds the card to your cart only if Ink can draw it.
+
+Photos are JPEG or PNG, up to 25 MB. On a local install, put them in `INK_UPLOAD_DIR`; on a hosted one, use `ink_upload_slots`. Each is cropped evenly to fill its slot.
+
+What it cannot do:
+
+- **Check out.** This server stops at the cart, and the Ink app has no screen that shows it.
+- **Fill text fields on the front** of a card, such as a name. They print empty, and the tools say so.
+- **Choose a color, a signature or recipients.** Cards use the design's default color.
 
 ## Changes since 0.1.0
 

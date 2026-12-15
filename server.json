@@ -126,6 +126,12 @@
           "description": "Log every request/response to stderr (credentials redacted). Diagnostic only.",
           "isRequired": false,
           "format": "string"
+        },
+        {
+          "name": "INK_UPLOAD_DIR",
+          "description": "The only folder card photos are read from on a local install (default ~/Downloads/ink-mcp).",
+          "isRequired": false,
+          "format": "string"
         }
       ]
     }
