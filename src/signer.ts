@@ -41,51 +41,19 @@ function hmacUpper(key: string, msg: string): string {
     .toUpperCase();
 }
 
-/** A (key, value) query pair, or a dict, or a raw query string. */
-export type QueryInput = string | Record<string, string> | ReadonlyArray<readonly [string, string]>;
-
 /**
- * Canonicalize a query the way `signv2` expects: URL-DECODE each value, sort
+ * Canonicalize a raw query string the way `signv2` expects: URL-DECODE it, sort
  * the pairs by key, then concatenate `key + value` with NO separators. An empty
- * or absent query canonicalizes to the empty string (the POST case).
+ * query canonicalizes to the empty string (the POST case).
  */
-export function canonicalQuery(query?: QueryInput): string {
-  let pairs: Array<[string, string]>;
-  if (query === undefined) {
-    pairs = [];
-  } else if (typeof query === 'string') {
-    pairs = [...new URLSearchParams(query).entries()];
-  } else if (Array.isArray(query)) {
-    pairs = (query as ReadonlyArray<readonly [string, string]>).map(([k, v]) => [String(k), String(v)]);
-  } else {
-    pairs = Object.entries(query as Record<string, string>).map(([k, v]) => [k, String(v)]);
-  }
-  // URLSearchParams already decodes; decode again only for the non-string
-  // inputs, which carry raw (possibly percent-encoded) values like the app's.
-  const decoded: Array<[string, string]> =
-    typeof query === 'string'
-      ? pairs
-      : pairs.map(([k, v]) => [k, safeDecode(v)]);
+export function canonicalQuery(query: string): string {
   // Sort by key, then value — matching the recovered Python reference's
   // `sorted(pairs)` tuple ordering (identical to key-only sort when keys are
   // unique, which they are in every observed query).
-  decoded.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
-  return decoded.map(([k, v]) => k + v).join('');
-}
-
-// Decode one query value for the NON-string canonicalQuery overloads (object /
-// array inputs that carry raw, possibly percent-encoded values). "+" is decoded
-// to a space (unquote_plus semantics). In practice the app encodes a space as
-// "%20" and a literal "+" as "%2B", so a bare "+" never appears in a real query
-// and the two Python unquote variants would agree on all app data.
-function safeDecode(v: string): string {
-  try {
-    return decodeURIComponent(v.replace(/\+/g, ' '));
-  } catch {
-    // A malformed %-sequence is passed through unchanged, as both Python's
-    // urllib.parse.unquote and unquote_plus leave an invalid escape as-is.
-    return v;
-  }
+  return [...new URLSearchParams(query)]
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
+    .map(([k, v]) => k + v)
+    .join('');
 }
 
 export interface SignedHeaders {
@@ -113,12 +81,12 @@ export class Signer {
   }
 
   /** The `signv2` header: HMAC over the canonical query (empty for POSTs). */
-  signv2(query?: QueryInput): string {
+  signv2(query = ''): string {
     return hmacUpper(this.keyV2, canonicalQuery(query));
   }
 
   /** All three headers for one request. `timestampMs` defaults to now. */
-  headers(app: string, uid: string, query?: QueryInput, timestampMs?: string): SignedHeaders {
+  headers(app: string, uid: string, query = '', timestampMs?: string): SignedHeaders {
     const ts = timestampMs ?? String(Date.now());
     return {
       sign: this.sign(app, uid, ts),

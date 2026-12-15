@@ -15,11 +15,10 @@ import {
   frontTexts,
   placeMessage,
   placeSignature,
-  uprightImageSize,
   type Design,
   type Format,
 } from '../card-design.js';
-import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, describeFile, photoFields, readPhoto } from '../photos.js';
+import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, describeFile, photoFields, readPhoto, uprightImageSize } from '../photos.js';
 import { cardDrawing } from './card-drawing.js';
 import { NOT_ORDERED, readCart } from './cart.js';
 import { savedSignature } from './signatures.js';

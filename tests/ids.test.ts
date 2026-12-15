@@ -5,7 +5,7 @@ import type { InkClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerCardTools } from '../src/tools/cards.js';
 import { registerCartTools } from '../src/tools/cart.js';
-import { registerCatalogTools } from '../src/tools/catalog.js';
+import { registerCardSearchTools, registerCatalogTools } from '../src/tools/catalog.js';
 import { registerContactTools } from '../src/tools/contacts.js';
 import { registerDeliveryTools } from '../src/tools/delivery.js';
 import { registerSignatureTools } from '../src/tools/signatures.js';
@@ -44,7 +44,7 @@ async function open() {
     }),
   } as unknown as InkClient;
   const h = await createTestHarness((s) => {
-    for (const register of [registerAccountTools, registerCardTools, registerCartTools, registerCatalogTools, registerContactTools, registerDeliveryTools, registerSignatureTools]) {
+    for (const register of [registerAccountTools, registerCardTools, registerCartTools, registerCatalogTools, registerCardSearchTools, registerContactTools, registerDeliveryTools, registerSignatureTools]) {
       register(s, client);
     }
   });

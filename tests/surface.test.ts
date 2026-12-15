@@ -156,7 +156,7 @@ describe('ink_list_categories in compact view', () => {
       categories: [{ id: '1', title: 'New', product_count: 0, filters: [] }],
       gift_categories: [],
     });
-    expect(await list(null)).toBeNull();
+    expect(await list({})).toEqual({});
   });
 });
 
@@ -280,7 +280,7 @@ describe('ink_list_message_ideas', () => {
 
   it('says when a category has no messages, and returns everything for view: full', async () => {
     expect(await ideas({ category: 'Cinco de Mayo' })).toMatch(/no message ideas for \\"Cinco de Mayo/);
-    expect(await ideas({ category: 'Birthday' }, null)).toMatch(/no message ideas/);
+    expect(await ideas({ category: 'Birthday' }, {})).toMatch(/no message ideas/);
     expect(await ideas({ view: 'full' })).toEqual(payload);
   });
 });

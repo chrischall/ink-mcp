@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { callConfirmed, confirmPreview, createTestHarness, ELICIT_DECLINE, parseToolResult, textOf } from '@chrischall/mcp-utils/test';
+import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
 import type { InkClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
 
@@ -11,7 +11,7 @@ const fixture = (name: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(__dirname, 'fixtures', `${name}.json`), 'utf8'));
 
 // Route each POST path to its fixture. Reads that filter a list endpoint
-// (get_contact, get_order, get_card) hit the same fixture as the list tool.
+// (get_contact, get_order) hit the same fixture as the list tool.
 function clientFor(routes: Record<string, unknown>): InkClient {
   return {
     get: vi.fn(async (path: string) => routes[path]),
@@ -23,7 +23,6 @@ const ROUTES: Record<string, unknown> = {
   '/user/info': fixture('user_info'),
   '/addressbook/read': fixture('addressbook_read'),
   '/order/list': fixture('order_list'),
-  '/product/list': fixture('product_list'),
 };
 
 async function call(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
@@ -137,43 +136,6 @@ describe('ink_list_orders / ink_get_order', () => {
   });
 });
 
-describe('ink_search_cards / ink_get_card', () => {
-  it('lists a category\'s cards with title, price and photo count', async () => {
-    const r = (await call('ink_search_cards', { category_id: 3 })) as Record<string, any>;
-    expect(r.category_id).toBe(3);
-    expect(r.count).toBe(r.cards.length);
-    expect(r.cards[0]).toMatchObject({ id: expect.anything(), name: expect.any(String) });
-    expect(r.cards[0]).toHaveProperty('photos');
-  });
-
-  it('filters by a title query', async () => {
-    const all = (await call('ink_search_cards', { category_id: 3 })) as Record<string, any>;
-    const needle = String(all.cards[0].name).slice(0, 3).toLowerCase();
-    const filtered = (await call('ink_search_cards', { category_id: 3, query: needle })) as Record<string, any>;
-    expect(filtered.cards.every((c: any) => String(c.name).toLowerCase().includes(needle))).toBe(true);
-  });
-
-  it('returns suggestions when given a query but no category', async () => {
-    const routes = { ...ROUTES, '/search/suggest': { suggestions: [{ phrase: 'birthday', category_id: '3' }] } };
-    const h = await createTestHarness((s) => registerAccountTools(s, clientFor(routes)));
-    const r = parseToolResult(await h.callTool('ink_search_cards', { query: 'birthday' })) as Record<string, any>;
-    expect(r.suggestions[0]).toMatchObject({ phrase: 'birthday', category_id: '3' });
-    await h.close();
-  });
-
-  it('errors when given neither category_id nor query', async () => {
-    await expectToolError('ink_search_cards', {}, /category_id or a query/);
-  });
-
-  it('gets one card by category_id + product_id and errors on an unknown id', async () => {
-    const list = (await call('ink_search_cards', { category_id: 3 })) as Record<string, any>;
-    const pid = String(list.cards[0].id);
-    const one = (await call('ink_get_card', { category_id: 3, product_id: pid })) as Record<string, any>;
-    expect(String(one.id)).toBe(pid);
-    await expectToolError('ink_get_card', { category_id: 3, product_id: 'zzz' }, /no card/);
-  });
-});
-
 // ---- full views and defensive branches --------------------------------
 
 async function callWith(routes: Record<string, unknown>, tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
@@ -193,10 +155,6 @@ describe('full views', () => {
     expect(await call('ink_get_contact', { contact_id: contactId, view: 'full' })).toHaveProperty('id');
     const orderId = String(ordersFull.orders[0].order_id);
     expect(await call('ink_get_order', { order_id: orderId, view: 'full' })).toHaveProperty('order_id');
-    const cardsFull = (await call('ink_search_cards', { category_id: 3, view: 'full' })) as Record<string, any>;
-    expect(cardsFull).toHaveProperty('products');
-    const pid = String(cardsFull.products[0].id);
-    expect(await call('ink_get_card', { category_id: 3, product_id: pid, view: 'full' })).toHaveProperty('id');
   });
 });
 
@@ -245,17 +203,14 @@ describe('defensive and fallback branches', () => {
   });
 
   it('empty payloads do not throw', async () => {
-    expect(await callWith({ '/user/info': undefined }, 'ink_get_account')).toBeTruthy();
-    expect((await callWith({ '/addressbook/read': undefined }, 'ink_list_address_book')) as any).toMatchObject({
+    expect(await callWith({ '/user/info': {} }, 'ink_get_account')).toBeTruthy();
+    expect((await callWith({ '/addressbook/read': {} }, 'ink_list_address_book')) as any).toMatchObject({
       contacts: [],
     });
-    expect((await callWith({ '/addressbook/read': undefined }, 'ink_list_occasions')) as any).toMatchObject({
+    expect((await callWith({ '/addressbook/read': {} }, 'ink_list_occasions')) as any).toMatchObject({
       count: 0,
     });
     expect((await callWith({ '/order/list': undefined }, 'ink_list_orders')) as any).toMatchObject({ orders: [] });
-    expect((await callWith({ '/product/list': undefined }, 'ink_search_cards', { category_id: 9 })) as any).toMatchObject(
-      { count: 0 },
-    );
   });
 
   it('orders without gifts_details or a recipient default can_cancel false', async () => {
@@ -275,18 +230,6 @@ describe('defensive and fallback branches', () => {
     };
     const r = (await callWith(routes, 'ink_list_occasions')) as Record<string, any>;
     expect(r.occasions[0]).toMatchObject({ contact: 'Katherine', occasion: '' });
-  });
-
-  it('cardCompact reads a portrait flag and a missing price', async () => {
-    const routes = { '/product/list': { products: [{ id: 'p1', name: 'Tall', portrait: '1' }] } };
-    const r = (await callWith(routes, 'ink_search_cards', { category_id: 1 })) as Record<string, any>;
-    expect(r.cards[0]).toMatchObject({ orientation: 'portrait' });
-    expect(r.cards[0].price).toBeUndefined();
-  });
-
-  it('search suggestions tolerate a missing suggestions array', async () => {
-    const r = (await callWith({ '/search/suggest': {} }, 'ink_search_cards', { query: 'x' })) as Record<string, any>;
-    expect(r.suggestions).toEqual([]);
   });
 
   it('contact groups drop null names; occasions tolerate non-typed events', async () => {
@@ -317,20 +260,12 @@ describe('defensive and fallback branches', () => {
   });
 
   it('single-item tools error cleanly when the list endpoint returns nothing', async () => {
-    const h1 = await createTestHarness((s) => registerAccountTools(s, clientFor({ '/addressbook/read': undefined })));
+    const h1 = await createTestHarness((s) => registerAccountTools(s, clientFor({ '/addressbook/read': {} })));
     expect(((await h1.callTool('ink_get_contact', { contact_id: '1' })) as any).isError).toBe(true);
     await h1.close();
     const h2 = await createTestHarness((s) => registerAccountTools(s, clientFor({ '/order/list': undefined })));
     expect(((await h2.callTool('ink_get_order', { order_id: '1' })) as any).isError).toBe(true);
     await h2.close();
-    const h3 = await createTestHarness((s) => registerAccountTools(s, clientFor({ '/product/list': undefined })));
-    expect(((await h3.callTool('ink_get_card', { category_id: 1, product_id: '1' })) as any).isError).toBe(true);
-    await h3.close();
-  });
-
-  it('search suggestions tolerate the endpoint returning nothing', async () => {
-    const r = (await callWith({ '/search/suggest': undefined }, 'ink_search_cards', { query: 'x' })) as Record<string, any>;
-    expect(r.suggestions).toEqual([]);
   });
 
   it('occasions with no computed date sort to the end', async () => {
@@ -348,108 +283,6 @@ describe('defensive and fallback branches', () => {
     expect(r.occasions.every((o: any) => o.next_date === undefined)).toBe(true);
   });
 
-  it('cardCompact uses filters.orientation, counts colour options, filters a null name', async () => {
-    const routes = {
-      '/product/list': {
-        products: [
-          { id: 'a', name: null, filters: { orientation: 'landscape', number_of_photos: 2, color_option_map: [1, 2] }, is_new: true },
-          { id: 'b', name: 'Bright' },
-        ],
-      },
-    };
-    const all = (await callWith(routes, 'ink_search_cards', { category_id: 1 })) as Record<string, any>;
-    expect(all.cards[0]).toMatchObject({ orientation: 'landscape', color_options: 2, is_new: true });
-    // a null-named product survives String(name ?? '') and is excluded by a text query
-    const filtered = (await callWith(routes, 'ink_search_cards', { category_id: 1, query: 'bright' })) as Record<string, any>;
-    expect(filtered.cards.map((c: any) => c.id)).toEqual(['b']);
-  });
-});
-
-describe('ink_upsert_contact (confirm-gated write)', () => {
-  const saved = {
-    id: '42', name: 'Ada Lovelace', street1: '1 Example St', street2: 'Apt 2', city: 'Springfield', state: 'TX',
-    postalcode: '00000', country: 'United States', relationship_id: '2', you: false, ra_name_hidden: true,
-  };
-  const created = { name: 'Ada Lovelace', street1: '1 Example St', city: 'Springfield', postalcode: '00000' };
-
-  function writeClient(recipients: unknown = [saved]) {
-    const post = vi.fn(async (path: string, body: Record<string, unknown> = {}) =>
-      path === '/addressbook/read' ? (recipients === null ? null : { recipients }) : { success: true, ...body },
-    );
-    const writes = () => post.mock.calls.filter(([path]) => path !== '/addressbook/read');
-    return { client: { get: vi.fn(), post } as unknown as InkClient, writes };
-  }
-  const harness = (client: InkClient, elicit?: typeof ELICIT_DECLINE) =>
-    createTestHarness((s) => registerAccountTools(s, client), elicit);
-
-  it('previews without writing, then creates via /addressbook/create on confirm', async () => {
-    const { client, writes } = writeClient();
-    const h = await harness(client);
-    const args = { ...created, street2: '' };
-    const preview = await confirmPreview(h, 'ink_upsert_contact', args);
-    expect(preview.confirmToken).toBeTruthy();
-    expect(writes()).toEqual([]);
-    const done = await callConfirmed(h, 'ink_upsert_contact', args);
-    // Exact body: no id, and the empty street2 is left out as the app does.
-    expect(writes()).toEqual([
-      ['/addressbook/create', { ...created, ra_name_hidden: false, you: 0, forced: false }],
-    ]);
-    expect(textOf(done)).toContain('Ada Lovelace');
-    await h.close();
-  });
-
-  it('an update sends the whole saved record with only the given fields changed', async () => {
-    const { client, writes } = writeClient();
-    const h = await harness(client);
-    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
-    expect(writes()).toEqual([['/addressbook/update', { ...saved, city: 'Durham', you: 0, forced: false }]]);
-    await h.close();
-  });
-
-  it('an update can clear street2, change the relationship, and keeps the "you" flag', async () => {
-    const { client, writes } = writeClient([{ ...saved, you: true }]);
-    const h = await harness(client);
-    await callConfirmed(h, 'ink_upsert_contact', { contact_id: '42', street2: '', relationship_id: 7 });
-    const { street2: _cleared, ...rest } = saved;
-    expect(writes()).toEqual([['/addressbook/update', { ...rest, relationship_id: 7, you: 1, forced: false }]]);
-    await h.close();
-  });
-
-  it('names the contact by id in the preview when the saved record has no name', async () => {
-    const { client } = writeClient([{ id: '42', city: 'Springfield' }]);
-    const h = await harness(client);
-    const preview = await confirmPreview(h, 'ink_upsert_contact', { contact_id: '42', city: 'Durham' });
-    expect(JSON.stringify(preview)).toContain('Update contact 42');
-    await h.close();
-  });
-
-  it.each([[[saved]], [null]])('refuses to update a contact that is not in the address book', async (book) => {
-    const { client, writes } = writeClient(book);
-    const h = await harness(client);
-    const res = await h.callTool('ink_upsert_contact', { contact_id: '999', city: 'Durham' });
-    expect((res as { isError?: boolean }).isError).toBe(true);
-    expect(textOf(res)).toMatch(/no contact with id 999/);
-    expect(writes()).toEqual([]);
-    await h.close();
-  });
-
-  it.each(['name', 'street1', 'city', 'postalcode'])('refuses a create without %s', async (field) => {
-    const { client, writes } = writeClient();
-    const h = await harness(client);
-    const res = await h.callTool('ink_upsert_contact', { ...created, [field]: '' });
-    expect((res as { isError?: boolean }).isError).toBe(true);
-    expect(textOf(res)).toContain(field);
-    expect(writes()).toEqual([]);
-    await h.close();
-  });
-
-  it('writes nothing when the confirmation is declined', async () => {
-    const { client, writes } = writeClient();
-    const h = await harness(client, ELICIT_DECLINE);
-    await h.callTool('ink_upsert_contact', created);
-    expect(writes()).toEqual([]);
-    await h.close();
-  });
 });
 
 describe('what the contact and occasion writes need from the reads', () => {

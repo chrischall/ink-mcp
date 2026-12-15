@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { runMcp } from '@chrischall/mcp-utils';
+import { loadDotenvSafely, runMcp } from '@chrischall/mcp-utils';
+import { fileURLToPath } from 'node:url';
 import { client } from './client.js';
 import { registerHealthcheckTools } from './tools/healthcheck.js';
 import { registerAuthTools } from './tools/auth.js';
-import { registerCatalogTools } from './tools/catalog.js';
+import { registerCardSearchTools, registerCatalogTools } from './tools/catalog.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerContactTools } from './tools/contacts.js';
 import { registerCardTools } from './tools/cards.js';
@@ -11,6 +12,9 @@ import { registerCartTools } from './tools/cart.js';
 import { registerSignatureTools } from './tools/signatures.js';
 import { registerDeliveryTools } from './tools/delivery.js';
 import { VERSION } from './version.js';
+
+// For local dev. Nothing imported above reads the environment until it is used.
+await loadDotenvSafely({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 
 // runMcp builds the McpServer, applies the registrars (with `client` threaded
 // through as deps), prints the banner to stderr, wires SIGINT/SIGTERM graceful
@@ -27,6 +31,7 @@ await runMcp({
     registerAuthTools,
     registerCatalogTools,
     registerAccountTools,
+    registerCardSearchTools,
     registerContactTools,
     registerCardTools,
     registerCartTools,

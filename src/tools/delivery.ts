@@ -4,7 +4,7 @@ import type { InkClient } from '../client.js';
 import { formatOf } from '../card-design.js';
 import { contactIn, readAddressBook } from './address-book.js';
 import { readCart } from './cart.js';
-import { familyMeta, idText, jsonResponse, refuse, usd } from './_shared.js';
+import { READONLY, familyMeta, idText, jsonResponse, refuse, usd } from './_shared.js';
 
 // What the card in the cart would cost and who it would go to, and address
 // checks. `/billing/cart/info` is the one billing call this server makes, by the
@@ -80,7 +80,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
           .max(100)
           .describe('Contact ids from ink_list_address_book. One card is priced for each.'),
       }),
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['card price', 'confirm recipients', 'when will my card arrive'] }),
     },
     async ({ contact_ids }) => {
@@ -107,8 +107,8 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
       });
 
       // Only what Ink itself named counts as confirmed.
-      const confirmed = new Map((quote?.recipients ?? []).map((r) => [String(r.contact_id), r]));
-      const price = quote?.price;
+      const confirmed = new Map((quote.recipients ?? []).map((r) => [String(r.contact_id), r]));
+      const price = quote.price;
       if (!price || confirmed.size !== contact_ids.length || !contact_ids.every((id) => confirmed.has(id))) {
         throw refuse('Ink did not confirm these recipients', 'Nothing was ordered. Try again, or try one contact at a time.');
       }
@@ -179,7 +179,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
         postalcode: z.string().optional(),
         country: z.string().optional().describe('Country name. Default United States.'),
       }),
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: READONLY,
       _meta: familyMeta('lookup', { aliases: ['check address', 'validate address', 'is this address right'] }),
     },
     async ({ contact_id, country, ...typed }) => {
@@ -194,7 +194,7 @@ export function registerDeliveryTools(server: McpServer, client: InkClient): voi
         country: text(given.country),
         ...Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, text(given[f])])),
       });
-      const checked = reply?.address;
+      const checked = reply.address;
       if (!checked) throw refuse('Ink did not check this address', 'Try again.');
 
       // Ink calls every address abroad verified, and says only in the `_extra` field that it did not confirm it.

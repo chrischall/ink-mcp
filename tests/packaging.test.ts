@@ -7,7 +7,7 @@ import {
   checkReleaseFiles,
   versionSyncTest,
 } from '@chrischall/mcp-utils/test';
-import { VERSION, SERVER_NAME } from '../src/version.js';
+import { VERSION } from '../src/version.js';
 
 const root = join(import.meta.dirname, '..');
 
@@ -80,8 +80,7 @@ describe('packaging', () => {
     expect(versionSyncTest({ srcDir: join(root, 'src'), pkgPath: join(root, 'package.json') })).toEqual([]);
   });
 
-  it('exports the server name and a semver version', () => {
-    expect(SERVER_NAME).toBe('ink-mcp');
+  it('exports a semver version', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });

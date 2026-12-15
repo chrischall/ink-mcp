@@ -1,20 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
-import {
-  annotateEventTypes,
-  appSettingsResponse,
-  familyMeta,
-  idText,
-  jsonResponse,
-  messageIdeas,
-  refuse,
-  summarizeCategories,
-  summarizeCountries,
-  today,
-  viewArg,
-  viewResponse,
-} from './_shared.js';
+import { READONLY, appSettingsResponse, familyMeta, idArg, idText, jsonResponse, refuse, today, viewArg, viewResponse } from './_shared.js';
+import { annotateEventTypes, cardCompact, messageIdeas, summarizeCategories, summarizeCountries, type Product } from './catalog-summaries.js';
 
 // The read/discover (🟢) surface, limited to endpoints CONFIRMED LIVE against
 // the owner's session and callable with base params alone. Every
@@ -23,7 +11,6 @@ import {
 // absent — not registered, so no host setting or injected instruction can reach
 // them. Endpoints whose per-endpoint params are not yet mapped are held back
 // until the app's own requests show them, rather than exposed with guessed arguments.
-const READONLY = { readOnlyHint: true, openWorldHint: true } as const;
 const viewInput = z.object({ view: viewArg() });
 
 export function registerCatalogTools(server: McpServer, client: InkClient): void {
@@ -166,6 +153,79 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
         throw refuse(`no message ideas for "${category}"`, 'Call ink_list_message_ideas without a category to see which ones have messages.');
       }
       return jsonResponse(match);
+    },
+  );
+}
+
+/** The card searches. Apart from the other catalog tools only to keep their place in tools/list, after the orders. */
+export function registerCardSearchTools(server: McpServer, client: InkClient): void {
+  server.registerTool(
+    'ink_search_cards',
+    {
+      description:
+        'Find card designs. Pass a category_id (from ink_list_categories) to list that category\'s ' +
+        'cards — id, title, price, photo-slot count — optionally narrowed by a text `query` on the ' +
+        'title. With only a `query` and no category, returns search suggestions (phrase + category_id) ' +
+        'to drill into. This replaces paging through ink_list_categories full (~750 KB). Read-only.',
+      inputSchema: z.object({
+        category_id: idArg.optional().describe('Category id from ink_list_categories.'),
+        query: z.string().optional().describe('Text to match against card titles (with category_id) or to suggest (without).'),
+        view: viewArg(),
+      }),
+      annotations: READONLY,
+      _meta: familyMeta('lookup', { aliases: ['search cards', 'find cards', 'browse cards'] }),
+    },
+    async ({ category_id, query, view }) => {
+      if (category_id !== undefined) {
+        const r = await client.post<{ products?: Product[] }>('/product/list', { category_id });
+        let products = r.products ?? [];
+        if (query) {
+          const q = query.toLowerCase();
+          products = products.filter((p) => String(p.name ?? '').toLowerCase().includes(q));
+        }
+        if (view === 'full') return jsonResponse({ ...r, products });
+        return viewResponse('compact', { category_id, count: products.length, cards: products.map(cardCompact) });
+      }
+      if (query) {
+        const s = await client.post<{ suggestions?: Array<{ phrase?: unknown; category_id?: unknown }> }>(
+          '/search/suggest',
+          { keyword: query },
+        );
+        return viewResponse(view, {
+          query,
+          note: 'Ink has no global product search; pick a category_id (from ink_list_categories) and call again.',
+          suggestions: (s.suggestions ?? []).map((x) => ({ phrase: x.phrase, category_id: x.category_id })),
+        });
+      }
+      throw refuse('ink_search_cards needs a category_id or a query.', 'Pass category_id (from ink_list_categories) to list a category, or query to get suggestions.');
+    },
+  );
+
+  server.registerTool(
+    'ink_get_card',
+    {
+      description:
+        'One card design by id. Because Ink has no per-product endpoint, pass the category_id it belongs ' +
+        'to (from ink_search_cards / ink_list_categories) alongside the product_id. Returns the card\'s ' +
+        'title, price, photo-slot count and colour options. Read-only.',
+      inputSchema: z.object({
+        category_id: idArg.describe('The card\'s category id.'),
+        product_id: idArg.describe('The card/product id.'),
+        view: viewArg(),
+      }),
+      annotations: READONLY,
+      _meta: familyMeta('lookup', { aliases: ['card', 'card details', 'product'] }),
+    },
+    async ({ category_id, product_id, view }) => {
+      const r = await client.post<{ products?: Product[] }>('/product/list', { category_id });
+      const p = (r.products ?? []).find((x) => String(x.id) === String(product_id));
+      if (!p) {
+        throw refuse(
+          `no card ${product_id} in category ${category_id}`,
+          'Confirm the category_id with ink_search_cards; a card lives under one category.',
+        );
+      }
+      return view === 'full' ? jsonResponse(p) : viewResponse('compact', cardCompact(p));
     },
   );
 }

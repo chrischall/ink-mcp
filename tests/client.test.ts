@@ -111,9 +111,9 @@ describe('InkClient error handling', () => {
     await expect(new InkClient().post('/hello')).rejects.toThrow(InkApiError);
   });
 
-  it('accepts a null/empty body as success', async () => {
-    stubFetch(async () => new Response('', { status: 200, statusText: 'OK' }));
-    await expect(new InkClient().post('/hello')).resolves.toBeNull();
+  it.each(['', 'null'])('gives {} for an empty reply (%j)', async (body) => {
+    stubFetch(async () => new Response(body, { status: 200, statusText: 'OK' }));
+    await expect(new InkClient().post('/hello')).resolves.toEqual({});
   });
 
   it('times out a hung request', async () => {
