@@ -44,25 +44,27 @@ export interface LoginCredentials {
   password: string;
 }
 
-// Layer the optional device/request params onto a resolved principal. Shared by
-// both stored-principal paths (INK_UID/INK_DEVICE_ID and INK_PRINCIPAL) so a
-// request matches the app's captured shape regardless of how the principal came
-// to be. INK_SESSION_KEY is honoured when present (a captured legacy session)
-// but never required — the signer authenticates with uid alone.
-function withOptionalParams(cred: InkCredential): InkCredential {
-  const sessionKey = readEnvVar('INK_SESSION_KEY');
+/** The optional request params (INK_OSVERSION and so on), for any principal. */
+export function withRequestParams(cred: InkCredential): InkCredential {
   const uxKey = readEnvVar('INK_UX_KEY');
   const ampDeviceId = readEnvVar('INK_AMP_DEVICE_ID');
   const osversion = readEnvVar('INK_OSVERSION');
   const deviceType = readEnvVar('INK_DEVICE_TYPE');
   const specialCodes = readEnvVar('INK_SPECIAL_CODES');
-  if (sessionKey !== undefined) cred.sessionKey = sessionKey;
   if (uxKey !== undefined) cred.uxKey = uxKey;
   if (ampDeviceId !== undefined) cred.ampDeviceId = ampDeviceId;
   if (osversion !== undefined) cred.osversion = osversion;
   if (deviceType !== undefined) cred.deviceType = deviceType;
   if (specialCodes !== undefined) cred.specialCodes = specialCodes;
   return cred;
+}
+
+// A stored principal may also carry INK_SESSION_KEY, a captured legacy session.
+// It belongs to that principal, so a session minted from an email never gets it.
+function withStoredParams(cred: InkCredential): InkCredential {
+  const sessionKey = readEnvVar('INK_SESSION_KEY');
+  if (sessionKey !== undefined) cred.sessionKey = sessionKey;
+  return withRequestParams(cred);
 }
 
 function corruptPrincipal(problem: string): McpToolError {
@@ -108,12 +110,12 @@ export function getStoredCredential(): InkCredential | undefined {
     if (typeof uid !== 'string' || !uid || typeof deviceId !== 'string' || !deviceId) {
       throw corruptPrincipal('is missing a string "uid" or "device_id"');
     }
-    return withOptionalParams({ uid, deviceId });
+    return withStoredParams({ uid, deviceId });
   }
   const uid = readEnvVar('INK_UID');
   const deviceId = readEnvVar('INK_DEVICE_ID');
   if (uid === undefined || deviceId === undefined) return undefined;
-  return withOptionalParams({ uid, deviceId });
+  return withStoredParams({ uid, deviceId });
 }
 
 /**
@@ -168,10 +170,12 @@ export function hasCredential(): boolean {
 }
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+// A Node timer holds at most 2^31-1 ms and fires at once above that. An upload multiplies this by 4.
+const MAX_REQUEST_TIMEOUT_MS = Math.floor((2 ** 31 - 1) / 4);
 
-/** Per-request timeout; INK_REQUEST_TIMEOUT_MS overrides, junk → the default. */
+/** Per-request timeout; INK_REQUEST_TIMEOUT_MS overrides, junk or out of range → the default. */
 export function getRequestTimeoutMs(): number {
-  return readIntEnv('INK_REQUEST_TIMEOUT_MS', { default: DEFAULT_REQUEST_TIMEOUT_MS, min: 1 })!;
+  return readIntEnv('INK_REQUEST_TIMEOUT_MS', { default: DEFAULT_REQUEST_TIMEOUT_MS, min: 1, max: MAX_REQUEST_TIMEOUT_MS })!;
 }
 
 /**

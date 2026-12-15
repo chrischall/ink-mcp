@@ -139,7 +139,7 @@ export function holidayDate(key: HolidayKey, year: number): MonthDay | undefined
 // Match an Ink event-type (or category) name to a holiday key. Substrings so
 // "Eid & Ramadan" and "Lunar New Year" match; ordered so nothing collides.
 const NAME_MATCHERS: ReadonlyArray<[RegExp, HolidayKey]> = [
-  [/easter/i, 'easter'],
+  [/\beaster\b/i, 'easter'],
   [/mother'?s day/i, 'mothers_day'],
   [/father'?s day/i, 'fathers_day'],
   [/memorial day/i, 'memorial_day'],
@@ -173,11 +173,11 @@ export function nextHolidayIso(key: HolidayKey, todayIso: string): string | unde
   return undefined;
 }
 
-/** The next occurrence of a fixed month/day on or after `todayIso`. */
+/** The next occurrence of a fixed month/day on or after `todayIso`. February 29 is the 28th in a year without one. */
 export function nextMonthDayIso(month: number, day: number, todayIso: string): string {
   const year = Number(todayIso.slice(0, 4));
-  const thisYear = iso(year, { month, day });
-  return thisYear >= todayIso ? thisYear : iso(year + 1, { month, day });
+  const inYear = (y: number) => iso(y, { month, day: Math.min(day, new Date(Date.UTC(y, month, 0)).getUTCDate()) });
+  return inYear(year) >= todayIso ? inYear(year) : inYear(year + 1);
 }
 
 export interface EventDateAnnotation {
@@ -189,18 +189,16 @@ export interface EventDateAnnotation {
 /**
  * The date annotation for one event type, given Ink's own month/day (0 when
  * absent) and today. A recognised holiday is COMPUTED (and flagged
- * `ink_date_suspect` when Ink's current-year month/day disagrees); an
+ * `ink_date_suspect` when Ink's month/day is not the one of that next date); an
  * unrecognised type with a fixed month/day falls back to Ink's own value; a
  * dateless personal type (Birthday, Anniversary) gets nothing.
  */
 export function annotateEventDate(name: string, month: number, day: number, todayIso: string): EventDateAnnotation {
   const key = holidayKeyFromName(name);
   if (key) {
-    const year = Number(todayIso.slice(0, 4));
-    const computed = holidayDate(key, year);
     const nextDate = nextHolidayIso(key, todayIso);
     if (nextDate) {
-      const suspect = computed !== undefined && month > 0 && day > 0 && (computed.month !== month || computed.day !== day);
+      const suspect = month > 0 && day > 0 && nextDate.slice(5) !== iso(0, { month, day }).slice(2);
       return { next_date: nextDate, date_source: 'computed', ink_date_suspect: suspect };
     }
     // Table exhausted (beyond its range): fall back to Ink's own month/day.

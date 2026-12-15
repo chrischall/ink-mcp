@@ -463,6 +463,21 @@ describe('canceled orders and paging', () => {
     await h.close();
   });
 
+  it('ink_get_order takes the numeric id that ink_list_orders returns, and looks through every page', async () => {
+    const pages: Record<number, number[]> = { 1: [11, 12], 2: [21], 3: [31] };
+    const post = vi.fn(async (_path: string, body: { page?: number }) => ({
+      page_count: 3,
+      orders: pages[body.page ?? 1]!.map((order_id) => ({ order_id })),
+    }));
+    const h = await createTestHarness((s) => registerAccountTools(s, { post } as unknown as InkClient));
+    expect(parseToolResult(await h.callTool('ink_get_order', { order_id: 21 }))).toMatchObject({ order_id: 21 });
+    expect(post.mock.calls.map(([, body]) => body)).toEqual([{ include_canceled: 1 }, { include_canceled: 1, page: 2 }]);
+    post.mockClear();
+    expect(((await h.callTool('ink_get_order', { order_id: 99 })) as { isError?: boolean }).isError).toBe(true);
+    expect(post).toHaveBeenCalledTimes(3);
+    await h.close();
+  });
+
   it('ink_get_order finds a canceled order', async () => {
     const { post, client } = orderClient();
     const h = await createTestHarness((s) => registerAccountTools(s, client));

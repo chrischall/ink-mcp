@@ -220,6 +220,10 @@ describe('getRequestTimeoutMs', () => {
     process.env.INK_REQUEST_TIMEOUT_MS = '5000';
     expect(getRequestTimeoutMs()).toBe(5000);
   });
+  it('falls back to the default when a timer could not hold it', () => {
+    process.env.INK_REQUEST_TIMEOUT_MS = '3000000000';
+    expect(getRequestTimeoutMs()).toBe(30_000);
+  });
   it('falls back to the default on junk', () => {
     process.env.INK_REQUEST_TIMEOUT_MS = 'nope';
     expect(getRequestTimeoutMs()).toBe(30_000);

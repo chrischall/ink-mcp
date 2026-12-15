@@ -32,7 +32,7 @@ The principal is a `uid` + `device_id`, resolved in this order:
 Rules that are easy to break:
 
 - **The password is never written, in any form.** The session file is bound to a digest of the email alone, because a digest of the password would also be a trace of it.
-- **A refused email + password is never sent twice in one process.** The check lives in `InkClient.login`, so the `ink_login` tool is covered too. Only an explicit refusal counts: an envelope refusal, or a 401/403 that is not an edge block. Everything else stays retryable.
+- **A refused email + password is never sent twice in one process.** The check lives in `InkClient.login`, so the `ink_login` tool is covered too. Overlapping sign-ins share one request. Only an explicit refusal counts: an envelope refusal, or a 401/403 that is not an edge block. Everything else stays retryable.
 - **Only a session restored from disk is replaced automatically, and only once.** An envelope refusal on an ordinary call may not be about the session, so `/hello` has to say the session is not signed in as well. A freshly minted or operator-supplied one that is rejected is reported.
 - `ink_login` returns only `{uid, device_id}`, because mcp-host stores that output verbatim as `INK_PRINCIPAL`.
 

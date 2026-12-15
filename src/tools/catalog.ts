@@ -110,12 +110,12 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
     'ink_list_event_types',
     {
       description:
-        'List Ink Cards event types (birthday, holiday, thank-you, …) used to tag and filter ' +
-        'cards. Compact view adds a corrected next_date for each holiday (Ink hardcodes one stale ' +
+        'List the occasion types a saved contact can have (Birthday, Anniversary, Christmas, …), for ' +
+        'ink_upsert_occasion. To find cards, use ink_list_categories. Compact view adds a corrected next_date for each holiday (Ink hardcodes one stale ' +
         'date per holiday) and flags ink_date_suspect where Ink disagrees. Read-only.',
       inputSchema: viewInput,
       annotations: READONLY,
-      _meta: familyMeta('lookup', { aliases: ['card occasions', 'occasions'] }),
+      _meta: familyMeta('lookup', { aliases: ['occasion types', 'occasions'] }),
     },
     async ({ view }) =>
       viewResponse(view, await client.post('/event_type/list'), (d) => annotateEventTypes(d, today())),
@@ -124,7 +124,7 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
   server.registerTool(
     'ink_list_group_types',
     {
-      description: 'List Ink Cards group types used to organize card products. Read-only.',
+      description: 'List the groups a saved contact can be in (Family, Friends, …), for ink_add_contact_to_group. Read-only.',
       inputSchema: viewInput,
       annotations: READONLY,
       _meta: familyMeta('lookup'),

@@ -166,24 +166,18 @@ describe('ink_healthcheck', () => {
     await h.close();
   });
 
-  it('reports a per-endpoint account-read probe in credential.detail', async () => {
+  it('asks only whether the session is signed in, and reads nothing from the account', async () => {
     const client = {
       credentialStatus: () => ({ source: 'env' as const, detail: { app_build: '8214' } }),
       checkSession: vi.fn(async () => ({ is_authenticated: true })),
-      post: vi.fn(async (path: string) => {
-        if (path === '/order/list') throw new Error('upstream 500');
-        if (path === '/search/suggest') throw 'a bare string'; // non-Error branch
-        return { ok: true };
-      }),
-    } as unknown as InkClient;
-    const h = await createTestHarness((s) => registerHealthcheckTools(s, client));
+      post: vi.fn(),
+    };
+    const h = await createTestHarness((s) => registerHealthcheckTools(s, client as unknown as InkClient));
     const report = parseToolResult(await h.callTool('ink_healthcheck')) as any;
     expect(report.ok).toBe(true);
-    const endpoints = report.credential.detail.account_endpoints;
-    expect(endpoints['/user/info']).toBe('ok');
-    expect(endpoints['/order/list']).toMatch(/upstream 500/);
-    expect(endpoints['/search/suggest']).toBe('error'); // non-Error coerced
-    expect(report.credential.detail.app_build).toBe('8214'); // existing detail kept
+    expect(report.credential.detail).toEqual({ app_build: '8214' });
+    expect(client.checkSession).toHaveBeenCalledTimes(1);
+    expect(client.post).not.toHaveBeenCalled();
     await h.close();
   });
 

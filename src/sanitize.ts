@@ -51,7 +51,7 @@ const ALLOW_NAMES = new Set(
 // Named fields Ink sends that are sensitive but do not match the pattern below
 // (or that we want to be explicit about). Extend this, not the regex, for one-offs.
 const DENY_NAMES = new Set(
-  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id', 'auto_login_hash'].map((s) => s.toLowerCase()),
+  ['user_ids_that_can_refund_giftcards', 'kount_merchant_id', 'auto_login_hash', 'unique_code', 'user_unique_code'].map((s) => s.toLowerCase()),
 );
 
 // A credential-shaped name: contains key/secret/token/merchant/password/jwt/hash,

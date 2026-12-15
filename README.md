@@ -34,9 +34,9 @@ Authenticate one of two ways: set **`INK_EMAIL` + `INK_PASSWORD`** to onboard (t
 | `INK_UID` | one route | A previously-minted account/device uid. Set together with `INK_DEVICE_ID` to skip the email/password mint. |
 | `INK_DEVICE_ID` | one route | A previously-minted device_id, paired with `INK_UID`. |
 | `INK_PRINCIPAL` | no | Hosted-capture blob: `{"uid","device_id"}` JSON the mcp-host login flow persists (one captured var). Takes precedence over `INK_UID`/`INK_DEVICE_ID`. |
-| `INK_SESSION_KEY` | no | A captured legacy session_key, sent with requests only when set. Not required — the signer authenticates with `uid` alone. |
+| `INK_SESSION_KEY` | no | A captured legacy session_key, sent only with `INK_UID` or `INK_PRINCIPAL`. Not required — the signer authenticates with `uid` alone. |
 | `INK_SIGN_KEY`, `INK_SIGNV2_KEY` | yes | The request-signing keys for build 8214. See below. |
-| `INK_UX_KEY`, `INK_AMP_DEVICE_ID`, `INK_OSVERSION`, `INK_DEVICE_TYPE`, `INK_SPECIAL_CODES` | no | Optional request params, included only when set. |
+| `INK_UX_KEY`, `INK_AMP_DEVICE_ID`, `INK_OSVERSION`, `INK_DEVICE_TYPE`, `INK_SPECIAL_CODES` | no | Optional request params, included only when set, however you sign in. |
 | `INK_SESSION_CACHE` | no | `false` stops keeping the minted session on disk (default `true`). |
 | `INK_SESSION_FILE` | no | Where the minted session is kept (default `~/.ink-mcp/session.json`, under `$MCP_DATA_DIR` when set). |
 | `INK_REQUEST_TIMEOUT_MS` | no | Per-request timeout (default 30000). |
@@ -58,8 +58,8 @@ Put both in your local `.env` with single quotes: without them a `#` in a key st
 | `ink_list_apps` | List Ink Cards app metadata / module list. |
 | `ink_get_app_settings` | Get app configuration and feature toggles, without the keys, secrets and user IDs Ink includes. |
 | `ink_list_countries` | List supported countries for shipping/addressing. |
-| `ink_list_event_types` | List event types (birthday, holiday, …) used to tag cards. |
-| `ink_list_group_types` | List group types used to organize card products. |
+| `ink_list_event_types` | List the occasion types a contact can have (Birthday, Christmas, …), with corrected next dates. |
+| `ink_list_group_types` | List the groups a contact can be in (Family, Friends, …). |
 | `ink_list_message_ideas` | Ink's suggested messages to write in a card, by category and theme. |
 | `ink_get_account` | Your account: profile, credit/rewards balances and address summary. Credentials are never returned, even in `view: "full"`. |
 | `ink_list_address_book` | Your saved contacts with their group (Family, Friends, …) and occasions (each with a corrected next date). |
