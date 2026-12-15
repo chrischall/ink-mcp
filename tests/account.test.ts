@@ -59,7 +59,7 @@ describe('ink_get_account', () => {
       credits: { credit_count: 0, fp_credits: 0, fp_bucks: 0 },
     });
     expect(r.member_since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(r.mailing_address).toMatchObject({ state: 'NC' });
+    expect(r.mailing_address).toMatchObject({ state: 'CA' });
   });
 
   it('drops credential-shaped fields (session_key / braze_jwt / auto_login_hash) even in full view', async () => {

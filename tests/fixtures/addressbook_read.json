@@ -13,10 +13,10 @@
   "street1": "1 Example St",
   "street2": "",
   "city": "Springfield",
-  "state": "NC",
+  "state": "CA",
   "postalcode": "00000",
   "country": "United States",
-  "dtUpdated": "12/12/24",
+  "dtUpdated": "1/5/26",
   "has_address": true,
   "is_military": false,
   "is_territory": false,
@@ -46,8 +46,8 @@
    "default_group_type_id": 2,
    "sub_group": 1,
    "deleted": 0,
-   "date_created": 1624038267,
-   "date_updated": 1626550231
+   "date_created": 1767614400,
+   "date_updated": 1767614400
   },
   {
    "id": 1577,
@@ -57,8 +57,8 @@
    "default_group_type_id": 2,
    "sub_group": 1,
    "deleted": 0,
-   "date_created": 1624038267,
-   "date_updated": 1626550231
+   "date_created": 1767614400,
+   "date_updated": 1767614400
   },
   {
    "id": 1578,
@@ -68,8 +68,8 @@
    "default_group_type_id": 2,
    "sub_group": 2,
    "deleted": 0,
-   "date_created": 1626296155,
-   "date_updated": 1626550231
+   "date_created": 1767614400,
+   "date_updated": 1767614400
   },
   {
    "id": 1579,
@@ -79,8 +79,8 @@
    "default_group_type_id": 2,
    "sub_group": 2,
    "deleted": 0,
-   "date_created": 1626296163,
-   "date_updated": 1626550231
+   "date_created": 1767614400,
+   "date_updated": 1767614400
   },
   {
    "id": 1580,
@@ -90,8 +90,8 @@
    "default_group_type_id": 2,
    "sub_group": 3,
    "deleted": 0,
-   "date_created": 1626288328,
-   "date_updated": 1626550231
+   "date_created": 1767614400,
+   "date_updated": 1767614400
   }
  ],
  "count": 91,
@@ -106,10 +106,10 @@
    "street1": "1 Example St",
    "street2": "",
    "city": "Springfield",
-   "state": "TX",
+   "state": "CA",
    "postalcode": "00000",
    "country": "United States",
-   "dtUpdated": "12/13/26",
+   "dtUpdated": "1/5/26",
    "has_address": true,
    "is_military": false,
    "is_territory": false,
@@ -215,10 +215,10 @@
    "street1": "1 Example St",
    "street2": "",
    "city": "Springfield",
-   "state": "NC",
+   "state": "CA",
    "postalcode": "00000",
    "country": "United States",
-   "dtUpdated": "2/1/26",
+   "dtUpdated": "1/5/26",
    "has_address": true,
    "is_military": false,
    "is_territory": false,
@@ -257,10 +257,10 @@
    "street1": "1 Example St",
    "street2": "",
    "city": "Springfield",
-   "state": "",
+   "state": "CA",
    "postalcode": "00000",
    "country": "Sweden",
-   "dtUpdated": "12/12/24",
+   "dtUpdated": "1/5/26",
    "has_address": true,
    "is_military": false,
    "is_territory": false,
@@ -291,10 +291,10 @@
    "street1": "1 Example St",
    "street2": "",
    "city": "Springfield",
-   "state": "NC",
+   "state": "CA",
    "postalcode": "00000",
    "country": "United States",
-   "dtUpdated": "12/12/24",
+   "dtUpdated": "1/5/26",
    "has_address": true,
    "is_military": false,
    "is_territory": false,
@@ -325,10 +325,10 @@
    "street1": "1 Example St",
    "street2": "",
    "city": "Springfield",
-   "state": "NC",
+   "state": "CA",
    "postalcode": "00000",
    "country": "United States",
-   "dtUpdated": "12/12/24",
+   "dtUpdated": "1/5/26",
    "has_address": true,
    "is_military": false,
    "is_territory": false,

@@ -2,82 +2,18 @@
 //
 //   npm run build && node --env-file=.env scripts/mkfixtures.mjs
 //
-// Fixtures are recorded real responses with every piece of personal data
-// replaced by a fixed fake: emails, contact/recipient names and salutations,
-// street addresses, cities, postal codes, phone numbers, the card message
-// body, session/JWT/hash tokens, uids/uuids, and asset-preview image URLs
-// (which can resolve to the account's real card photos). Group and occasion
-// labels ("Family", "Christmas") are kept — they are not personal. Long
-// strings are truncated and large arrays trimmed so fixtures stay small.
-//
-// The scrubber is deliberately aggressive and audited afterwards with grep;
-// see the PR that introduced the account tools for the audit commands.
+// Fixtures are recorded real responses with the personal data replaced by fixed
+// fakes: see tests/_scrub.ts for what that covers, and tests/fixtures.test.ts for
+// the check that the saved files stay clean. Read a new fixture before committing
+// it: the scrubber only knows the field names it has been told about.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { client } from '../dist/client.js';
+import { scrub } from '../tests/_scrub.ts';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
 mkdirSync(DIR, { recursive: true });
-
-const FAKE = {
-  email: 'user@example.com',
-  name: 'Ada Lovelace',
-  firstname: 'Ada',
-  lastname: 'Lovelace',
-  salutation: 'Ada',
-  company: '',
-  street1: '1 Example St',
-  street2: '',
-  city: 'Springfield',
-  postalcode: '00000',
-  formatted_address: '1 Example St, Springfield',
-  formatted_address_name: 'Ada Lovelace',
-  phone: '555-0100',
-  message: 'Happy holidays from our family to yours!',
-  custom_messages: '',
-};
-const PII_KEY = /^(email|name|firstname|lastname|salutation|company|street1|street2|city|postalcode|formatted_address|formatted_address_name|phone|message|custom_messages)$/i;
-const TOKEN_KEY = /(session_key|auto_login_hash|braze_jwt|jwt|thread_key|unique_base_id|user_unique_code|event_hash)/i;
-const ID_KEY = /(addressbook_id|order_id|reference_id|message_photo_id|print_id|user_id|^id$)/i;
-const MAX_STR = 140;
-
-const VALUE_SCRUB = [
-  [/https?:\/\/[^\s"]*(?:freeprints|preview|cdn|content|asset)[^\s"]*/gi, 'https://preview.example.com/card.png'],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, 'user@example.com'],
-  [/\b[A-Z0-9]{52}\b/g, 'UID'.padEnd(52, 'X')],
-  [/\b[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\b/gi, '00000000-0000-0000-0000-000000000000'],
-  [/\b\+?1?[-.\s(]*\d{3}[-.\s)]*\d{3}[-.\s]*\d{4}\b/g, '555-0100'],
-];
-
-let idc = 1000;
-function scrub(v, key) {
-  if (typeof v === 'string') {
-    if (key && PII_KEY.test(key)) return FAKE[key.toLowerCase()] ?? 'redacted';
-    if (key && TOKEN_KEY.test(key)) return v ? 'REDACTED' : v;
-    let s = v;
-    for (const [re, rep] of VALUE_SCRUB) s = s.replace(re, rep);
-    if (s.length > MAX_STR) s = s.slice(0, 48).replace(/[0-9a-f]{16,}/gi, 'HASH') + '…';
-    return s;
-  }
-  if (Array.isArray(v)) return v.map((x) => scrub(x, key));
-  if (v && typeof v === 'object') {
-    const o = {};
-    // A group / occasion / event-type object: its `name` is a label, not PII.
-    const isLabel = 'group_type_id' in v || 'event_type_id' in v || 'event_type_name' in v || ('month' in v && 'day' in v);
-    for (const [k, val] of Object.entries(v)) {
-      if (isLabel && k === 'name') {
-        o[k] = scrub(val, '_label');
-        continue;
-      }
-      if (ID_KEY.test(k) && (typeof val === 'string' || typeof val === 'number')) {
-        o[k] = typeof val === 'number' ? ++idc : String(++idc);
-      } else o[k] = scrub(val, k);
-    }
-    return o;
-  }
-  return v;
-}
 
 function trim(data, path, n) {
   const parent = path.slice(0, -1).reduce((o, k) => (o ? o[k] : undefined), data);
