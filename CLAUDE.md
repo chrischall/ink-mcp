@@ -49,6 +49,18 @@ A 200 is not success: Ink reports failures as `success: false`, or as a `result`
 
 Still assumptions: what Ink answers for a locked account, and whether an expired session looks like one that never signed in (`is_authenticated: false`).
 
+### Making a card (the app's own traffic, 2026-12-15)
+
+Nothing here is registered. Read it before adding a tool that prepares a card.
+
+- **The photo uploads before checkout**, when the app leaves the card type screen: `POST /photo` (multipart), then `POST /cart` with the returned `id` in `front_images_photo_ids`. Both write to the account.
+- **`POST /cart` carries `clear_cart: true`**, so it probably empties a cart the user already has. Later changes go through `PUT /cart` with the `item_id`.
+- **Recipients are `addressbook_ids`**, a string rather than an array. "Deliver it to me" sends only the user's own entry.
+- **`POST /billing/cart/info` prices the cart.** It is under `/billing`, so treat it as checkout unless the owner decides otherwise.
+- **Drafts exist only in the app.** Resuming or deleting one sends no draft request, so there is no draft endpoint to build on.
+
+Unknown, and needed before a card can be built: how `file_data` and `template` are made, and what `photo_hash` covers.
+
 ## Releases
 
 npm 0.3.0 and 0.3.1 belonged to an unrelated package that had the name `ink-mcp` before this one. npm never accepts a used version number again, so the releases go from 0.1.0 to 0.4.0.
