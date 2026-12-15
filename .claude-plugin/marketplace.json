@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Ink Cards tools for Claude Code",
-    "version": "0.6.0"
+    "version": "0.6.1"
   },
   "plugins": [
     {
@@ -14,7 +14,7 @@
       "displayName": "Ink Cards",
       "source": "./",
       "description": "Ink Cards for Claude — browse and personalize cards on your own account (read/prepare only) via MCP",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "author": {
         "name": "Chris Hall"
       },

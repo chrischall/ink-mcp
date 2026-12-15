@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.6.1](https://github.com/chrischall/ink-mcp/compare/v0.6.0...v0.6.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* accept ids as numbers or text in every tool ([#29](https://github.com/chrischall/ink-mcp/issues/29)) ([f18242f](https://github.com/chrischall/ink-mcp/commit/f18242f2e432ed5f259f16ce54f4f329ecd83e15))
+* correct holiday and birthday dates, find every order, and stop resending a refused password ([#18](https://github.com/chrischall/ink-mcp/issues/18)) ([3b4f369](https://github.com/chrischall/ink-mcp/commit/3b4f3697694c2ae94f2bfe8101a1de5e33df73c7))
+* limit the size of a reply, and leave payment details out of the full order views ([#25](https://github.com/chrischall/ink-mcp/issues/25)) ([37e5616](https://github.com/chrischall/ink-mcp/commit/37e561613859d935f04139918ab0eccdabe203aa))
+
+
+### Performance
+
+* make fewer requests when preparing and showing a card ([#27](https://github.com/chrischall/ink-mcp/issues/27)) ([d4cd5af](https://github.com/chrischall/ink-mcp/commit/d4cd5afb5ce4dc97501130ea0f551ba2216387f1))
+
+
+### Refactor
+
+* simplify the client and tool modules ([#30](https://github.com/chrischall/ink-mcp/issues/30)) ([683ec06](https://github.com/chrischall/ink-mcp/commit/683ec06ac916dc32f0520369a85328a362a7bcdb))
+
+
+### Documentation
+
+* list the fields the full order and account views leave out ([#31](https://github.com/chrischall/ink-mcp/issues/31)) ([c6f6e48](https://github.com/chrischall/ink-mcp/commit/c6f6e48d3140e102a239786b08ab780927a03447))
+
 ## [0.6.0](https://github.com/chrischall/ink-mcp/compare/v0.5.0...v0.6.0) (2026-12-15)
 
 
