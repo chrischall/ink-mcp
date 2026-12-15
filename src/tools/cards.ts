@@ -29,7 +29,7 @@ import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES, UPLOAD_SLOT_TOOL, readPhoto } from '
 import { familyMeta, jsonResponse } from './_shared.js';
 
 // Previewing a card, putting one in the Ink cart, and showing or emptying that cart. The cart is as far as
-// this server goes: pricing, delivery and payment (/billing/…) are never called.
+// this server goes: the one price check is in delivery.ts, and ordering and payment are never called.
 
 interface Card {
   id: string;
@@ -419,6 +419,6 @@ const describeCartItem = (item: CartItem) => ({
   price_usd: Number(item.price) / 100,
 });
 
-async function readCart(client: InkClient): Promise<CartItem[]> {
+export async function readCart(client: InkClient): Promise<CartItem[]> {
   return (await client.get<{ items?: CartItem[] }>('/cart'))?.items ?? [];
 }

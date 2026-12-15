@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-An MCP server for Ink Cards (Sincerely / PlanetArt), talking to the mobile app's API at `api-us.freeprintscards.com`. Read and prepare only, up to a filled cart: checkout, payment and fraud endpoints are never registered, so nothing can reach them. Keep it that way.
+An MCP server for Ink Cards (Sincerely / PlanetArt), talking to the mobile app's API at `api-us.freeprintscards.com`. Read and prepare only, up to a filled and priced cart: checkout, payment and fraud endpoints are never registered, so nothing can reach them. Keep it that way.
 
 ## Commands
 
@@ -53,6 +53,7 @@ Address-book writes (each accepted live 2026-12-15, on a contact made for the te
 - **`/addressbook/event/delete` and `/addressbook/group/delete` need both `addressbook_id` and the entry's own `id`.** For a group that is the membership's id, not `group_type_id`.
 - **One birthday per contact, several anniversaries** (`is_multiple` in `/event_type/list`). Ink refuses a second birthday and an impossible date.
 - **`/order/list` leaves canceled orders out** unless `include_canceled: 1`. Page 0 and page 1 are the same page.
+- **`/address/dpv` calls every address abroad verified** (`dpv`), and only `verification_status_extra: "unconfirm"` says it was not checked. `/address/verify_suggest` gives a bare `verified: true` for the same address, so do not use it. `dpv` also corrects silently: a wrong ZIP comes back fixed.
 
 The compact view drops every `*_id` field that is not in `ALLOW_NAMES` (`src/sanitize.ts`). A new tool argument that comes from a read needs its name added there.
 
@@ -71,8 +72,10 @@ Still assumptions: what Ink answers for a locked account, and whether an expired
 - **`POST /photo` calls some valid JPEGs "corrupted"**: smooth generated gradients, at any size or encoding, while noisy images pass. Use a detailed image for tests.
 - **The app never shows the server cart**: no cart screen, and no cart request at launch with a card waiting. Its drafts are only on the device.
 - **`ucd_config` includes an `authToken`.** Never return that reply.
-- **`POST /billing/cart/info` prices the cart.** It is under `/billing`, so treat it as checkout unless the owner decides otherwise.
-- Recipients are `addressbook_ids`, a JSON array sent as a string. Not registered.
+- **`POST /billing/cart/info` prices the cart and is the only `/billing` call allowed** (the owner's decision, 2026-12-15). It orders nothing and leaves the cart unchanged. `tests/delivery.test.ts` fails if another billing, checkout, payment or order path appears. The reply also has billing fields, so return only chosen ones.
+- **Only the price check confirms recipients.** It refuses an unknown, empty or duplicate `addressbook_ids` (a JSON array sent as a string). `POST` and `PUT /cart` accept anything there, even `nope`, and `GET /cart` shows no trace, so no tool claims to save recipients.
+- One recipient gets `shipping.options`; several get a `delivery_estimate` each instead. The price is per recipient; `quantity` changes nothing.
+- **`PUT /cart` needs the whole card**; one with only `item_id` and `addressbook_ids` is refused.
 
 Every card sampled (61) had the same formats, one message box per format, and its first color as the default. Unknown: how the app fills front text fields, signatures, and color choices; whether a card that previews well also prints well, because nothing was ever ordered.
 

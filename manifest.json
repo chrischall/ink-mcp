@@ -297,6 +297,14 @@
       "description": "Take a card out of the Ink cart (confirm-gated)"
     },
     {
+      "name": "ink_quote_card",
+      "description": "Price the card in the cart for chosen contacts and confirm who it would go to (read-only; orders nothing)"
+    },
+    {
+      "name": "ink_verify_address",
+      "description": "Check a typed address or a saved contact's address (read-only)"
+    },
+    {
       "name": "ink_upload_slots",
       "description": "Get a signed URL to upload a photo for a card on the hosted connector"
     }
