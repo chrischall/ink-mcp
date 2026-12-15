@@ -305,6 +305,18 @@
       "description": "Check a typed address or a saved contact's address (read-only)"
     },
     {
+      "name": "ink_list_signatures",
+      "description": "List the signatures saved on the account, with a picture of each (read-only)"
+    },
+    {
+      "name": "ink_save_signature",
+      "description": "Save a picture of your signature to sign cards with (confirm-gated)"
+    },
+    {
+      "name": "ink_delete_signature",
+      "description": "Delete a saved signature (confirm-gated)"
+    },
+    {
       "name": "ink_upload_slots",
       "description": "Get a signed URL to upload a photo for a card on the hosted connector"
     }
