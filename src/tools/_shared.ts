@@ -1,4 +1,4 @@
-import { createViewKit, minifiedResult, mintMeta, todayIso, type textResult } from '@chrischall/mcp-utils';
+import { McpToolError, createViewKit, minifiedResult, mintMeta, todayIso, type textResult } from '@chrischall/mcp-utils';
 import { redactSensitiveDeep, sanitizeDeep, stripEnvelope } from '../sanitize.js';
 import { annotateEventDate } from '../holidays.js';
 import { parseSubtitleDate } from '../subtitle-dates.js';
@@ -7,6 +7,14 @@ import { parseSubtitleDate } from '../subtitle-dates.js';
 export function today(): string {
   return todayIso();
 }
+
+/** A refusal the user can act on: what went wrong, and what to do about it. */
+export function refuse(message: string, hint: string): McpToolError {
+  return new McpToolError(`ink-mcp: ${message}`, { hint });
+}
+
+/** Ink's prices are in cents. */
+export const usd = (cents: unknown): number => Number(cents) / 100;
 
 // JSON tool result with no formatting whitespace — thin wrapper over
 // @chrischall/mcp-utils' `minifiedResult`. Ink Cards responses are large

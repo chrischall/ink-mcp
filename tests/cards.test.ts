@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callConfirmed, confirmPreview, createTestHarness, parseToolResult, textOf } from '@chrischall/mcp-utils/test';
 import type { InkClient } from '../src/client.js';
 import { registerCardTools } from '../src/tools/cards.js';
+import { registerCartTools } from '../src/tools/cart.js';
 import { jpeg, png, templatesReply } from './_cards.js';
 
 const CARD = { category_id: 3, product_id: '12857', message: 'Happy birthday!\nLove, Ada' };
@@ -82,7 +83,10 @@ function fakeInk(o: Fake = {}) {
 
 async function open(o?: Fake) {
   const ink = fakeInk(o);
-  const h = await createTestHarness((s) => registerCardTools(s, ink.client as unknown as InkClient));
+  const h = await createTestHarness((s) => {
+    registerCardTools(s, ink.client as unknown as InkClient);
+    registerCartTools(s, ink.client as unknown as InkClient);
+  });
   return { ...ink, h };
 }
 

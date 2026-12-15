@@ -15,13 +15,14 @@ import { registerCatalogTools } from '../src/tools/catalog.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerContactTools } from '../src/tools/contacts.js';
 import { registerCardTools } from '../src/tools/cards.js';
+import { registerCartTools } from '../src/tools/cart.js';
 import { registerDeliveryTools } from '../src/tools/delivery.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 
 const none = {} as InkClient;
 const served = () =>
   listRegisteredTools(
-    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools, registerDeliveryTools].map(
+    [registerHealthcheckTools, registerAuthTools, registerCatalogTools, registerAccountTools, registerContactTools, registerCardTools, registerCartTools, registerDeliveryTools].map(
       (r) => (s) => r(s, none),
     ),
   );

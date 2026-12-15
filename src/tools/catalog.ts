@@ -1,5 +1,4 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { McpToolError } from '@chrischall/mcp-utils';
 import { z } from 'zod';
 import type { InkClient } from '../client.js';
 import {
@@ -8,6 +7,7 @@ import {
   familyMeta,
   jsonResponse,
   messageIdeas,
+  refuse,
   summarizeCategories,
   summarizeCountries,
   today,
@@ -162,9 +162,7 @@ export function registerCatalogTools(server: McpServer, client: InkClient): void
       const needle = category.trim().toLowerCase();
       const match = categories.find((c) => String(c.id) === needle || String(c.name).toLowerCase() === needle);
       if (!match) {
-        throw new McpToolError(`ink-mcp: no message ideas for "${category}"`, {
-          hint: 'Call ink_list_message_ideas without a category to see which ones have messages.',
-        });
+        throw refuse(`no message ideas for "${category}"`, 'Call ink_list_message_ideas without a category to see which ones have messages.');
       }
       return jsonResponse(match);
     },
