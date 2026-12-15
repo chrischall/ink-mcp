@@ -120,8 +120,7 @@ env:
 
 egress:
   allow:
-    # The only host the server process fetches: the Ink Cards / freeprintscards
-    # REST API.
+    # The Ink Cards / freeprintscards REST API. The only host sent credentials.
     - api-us.freeprintscards.com
     # The pictures Ink renders of a card (ink_preview_message, ink_prepare_card).
     # Read with a signed URL from the API; no credential is sent.

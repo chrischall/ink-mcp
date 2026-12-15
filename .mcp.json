@@ -20,6 +20,7 @@
         "INK_SESSION_CACHE": "${INK_SESSION_CACHE}",
         "INK_SESSION_FILE": "${INK_SESSION_FILE}",
         "INK_REQUEST_TIMEOUT_MS": "${INK_REQUEST_TIMEOUT_MS}",
+        "INK_UPLOAD_DIR": "${INK_UPLOAD_DIR}",
         "INK_DEBUG_LOG": "${INK_DEBUG_LOG}"
       }
     }

@@ -125,5 +125,5 @@ Ink Cards is a member of the **family** group (mcp-host context groups): 30 of 3
 - Every other hinted tool, by intent:
   - **other:** `ink_begin`, `ink_login`
   - **lookup:** `ink_list_categories`, `ink_list_apps`, `ink_get_app_settings`, `ink_list_countries`, `ink_list_event_types`, `ink_list_group_types`, `ink_list_message_ideas`, `ink_get_account`, `ink_list_address_book`, `ink_get_contact`, `ink_list_occasions`, `ink_list_orders`, `ink_get_order`, `ink_search_cards`, `ink_get_card`, `ink_preview_message`, `ink_get_cart`, `ink_quote_card`, `ink_verify_address`
-  - **change:** `ink_upsert_contact`, `ink_delete_contact`, `ink_upsert_occasion`, `ink_delete_occasion`, `ink_add_contact_to_group`, `ink_remove_contact_from_group`, `ink_prepare_card`, `ink_remove_from_cart`, `ink_upload_slots`
+  - **change:** `ink_upsert_contact`, `ink_delete_contact`, `ink_upsert_occasion`, `ink_delete_occasion`, `ink_add_contact_to_group`, `ink_remove_contact_from_group`, `ink_prepare_card`, `ink_upload_slots`, `ink_remove_from_cart`
 <!-- /fleet:context-groups -->
