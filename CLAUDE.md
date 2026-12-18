@@ -49,6 +49,7 @@ A 200 is not success: Ink reports failures as `success: false`, or as a `result`
 
 Address-book writes (each accepted live 2026-12-15, on a contact made for the test and deleted afterwards):
 
+- **`forced: true` on `/addressbook/create` and `/update` is meant to save an address the postal check rejects** (`ink_upsert_contact`'s `force`). The app sends `forced: false`; that Ink honours `true` is still an assumption.
 - **`/addressbook/update` refuses a partial contact** ("Address 1 is required."), so an update sends the whole saved record.
 - **`/addressbook/event/delete` and `/addressbook/group/delete` need both `addressbook_id` and the entry's own `id`.** For a group that is the membership's id, not `group_type_id`.
 - **One birthday per contact, several anniversaries** (`is_multiple` in `/event_type/list`). Ink refuses a second birthday and an impossible date.

@@ -81,8 +81,11 @@ const REQUIRED_TO_CREATE = ['name', 'street1', 'city', 'postalcode'] as const;
 // Build the request body. An update starts from the `saved` record because the
 // app always sends the whole contact, and Ink refuses a partial one ("Address 1
 // is required.", live 2026-12-15).
-// `forced` and `ra_name_hidden` carry the values the app sent. `you: 0` for an
-// ordinary contact was accepted live (2026-12-15).
+// `ra_name_hidden` carries the value the app sent. `you: 0` for an ordinary
+// contact was accepted live (2026-12-15). `forced` is false unless the caller
+// passes `force`: it asks Ink to save an address its postal check rejects (a
+// new build USPS does not list yet). Whether Ink honours `forced: true` has not
+// been confirmed live.
 function contactBody(args: Record<string, unknown>, saved: Record<string, unknown> = {}): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (args.contact_id) body.id = args.contact_id;
@@ -92,7 +95,7 @@ function contactBody(args: Record<string, unknown>, saved: Record<string, unknow
   }
   body.ra_name_hidden = Boolean(saved.ra_name_hidden);
   body.you = saved.you ? 1 : 0;
-  body.forced = false;
+  body.forced = args.force === true;
   return body;
 }
 
@@ -115,7 +118,9 @@ export function registerContactTools(server: McpServer, client: InkClient): void
         'ink_list_address_book). A new contact needs name, street1, city and postalcode; an update keeps ' +
         'every field you leave out. Prepares the address book ' +
         'only; it never places or pays for an order. Ink verifies the address server-side and may ' +
-        'return suggested corrections — review the result. ' +
+        'return suggested corrections — review the result. If Ink refuses an address its postal check ' +
+        'cannot find (often a newly built home), and the user confirms the address is right, call again ' +
+        'with force: true to save it as given. ' +
         CONFIRM,
       inputSchema: z.object({
         contact_id: idText.optional().describe('Omit to create; pass a contact_id to update that contact.'),
@@ -131,10 +136,17 @@ export function registerContactTools(server: McpServer, client: InkClient): void
           .pipe(z.number().int()) // Ink is sent a number
           .optional()
           .describe('Optional relationship id, from `relationships` in ink_list_address_book.'),
+        force: z
+          .boolean()
+          .optional()
+          .describe(
+            'Save the address even though Ink\'s postal check rejects it (sends forced: true). Only after ' +
+              'Ink refused it and the user confirmed the address is correct; ink_verify_address shows Ink\'s reason.',
+          ),
         confirmToken: confirmTokenParam,
       }),
       annotations: ADDS,
-      _meta: familyMeta('change', { aliases: ['add contact', 'edit contact', 'save address'] }),
+      _meta: familyMeta('change', { aliases: ['add contact', 'edit contact', 'save address', 'override address'] }),
     },
     async (args, ctx) => {
       const isUpdate = typeof args.contact_id === 'string' && args.contact_id.length > 0;
@@ -147,7 +159,9 @@ export function registerContactTools(server: McpServer, client: InkClient): void
       const { gate, result } = await send(ctx, {
         tool: 'ink_upsert_contact',
         action: isUpdate ? 'ink.contact.update' : 'ink.contact.create',
-        summary: `${isUpdate ? 'Update' : 'Create'} contact ${body.name ?? args.contact_id}`,
+        summary:
+          `${isUpdate ? 'Update' : 'Create'} contact ${body.name ?? args.contact_id}` +
+          (body.forced ? ', saving the address as given even if Ink\'s postal check rejects it' : ''),
         target: isUpdate ? String(args.contact_id) : '',
         path: isUpdate ? '/addressbook/update' : '/addressbook/create',
         body,

@@ -236,6 +236,29 @@ describe('ink_upsert_contact (confirm-gated write)', () => {
     await h.close();
   });
 
+  it('force: true sends forced: true and says so in the preview', async () => {
+    const { client, writes } = writeClient();
+    const h = await harness(client);
+    const args = { contact_id: '42', street1: '8 New Build Way', force: true };
+    const preview = JSON.stringify(await confirmPreview(h, 'ink_upsert_contact', args));
+    expect(preview).toContain('even if Ink');
+    expect(preview).toContain('"forced":true');
+    expect(writes()).toEqual([]);
+    await callConfirmed(h, 'ink_upsert_contact', args);
+    expect(writes()).toEqual([['/addressbook/update', { ...saved, street1: '8 New Build Way', you: 0, forced: true }]]);
+    await h.close();
+  });
+
+  it('force: false leaves the postal check on', async () => {
+    const { client, writes } = writeClient();
+    const h = await harness(client);
+    const preview = JSON.stringify(await confirmPreview(h, 'ink_upsert_contact', { ...created, force: false }));
+    expect(preview).not.toContain('even if Ink');
+    await callConfirmed(h, 'ink_upsert_contact', { ...created, force: false });
+    expect(writes()).toEqual([['/addressbook/create', { ...created, ra_name_hidden: false, you: 0, forced: false }]]);
+    await h.close();
+  });
+
   it('names the contact by id in the preview when the saved record has no name', async () => {
     const { client } = writeClient([{ id: '42', city: 'Springfield' }]);
     const h = await harness(client);
