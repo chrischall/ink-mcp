@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/chrischall/ink-mcp/compare/v0.6.1...v0.7.0) (2026-12-18)
+
+
+### Features
+
+* **contacts:** add force option to ink_upsert_contact ([#33](https://github.com/chrischall/ink-mcp/issues/33)) ([db05f66](https://github.com/chrischall/ink-mcp/commit/db05f6647e802b8be7a444a5799536c1c64677e3))
+
 ## [0.6.1](https://github.com/chrischall/ink-mcp/compare/v0.6.0...v0.6.1) (2026-12-15)
 
 
