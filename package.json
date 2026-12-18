@@ -1,6 +1,6 @@
 {
   "name": "ink-mcp",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "license": "MIT",
   "mcpName": "io.github.chrischall/ink-mcp",
   "description": "Ink Cards MCP server for Claude — browse and personalize cards on your own account (read/prepare only, never checkout). Developed and maintained by AI (Claude Code).",
