@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "ink-mcp",
   "display_name": "Ink Cards",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Browse and personalize Ink Cards on your own account — read/prepare only, never checkout",
   "author": {
     "name": "Chris Hall",

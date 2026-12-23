@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/chrischall/ink-mcp/compare/v0.7.0...v0.7.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#37](https://github.com/chrischall/ink-mcp/issues/37)) ([926dfc3](https://github.com/chrischall/ink-mcp/commit/926dfc334468b401d73ba5ad90f8879ed584b7cb))
+* **deps:** bump @modelcontextprotocol/server from 2.5.0 to 2.6.0 in the production-dependencies group ([#36](https://github.com/chrischall/ink-mcp/issues/36)) ([8497322](https://github.com/chrischall/ink-mcp/commit/8497322e0c23669529d68c37b39cbea334dbde33))
+
 ## [0.7.0](https://github.com/chrischall/ink-mcp/compare/v0.6.1...v0.7.0) (2026-12-18)
 
 
